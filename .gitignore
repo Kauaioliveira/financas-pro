@@ -27,3 +27,11 @@ playwright-report
 *.njsproj
 *.sln
 *.sw?
+
+# Local secrets and env files (never publish)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
