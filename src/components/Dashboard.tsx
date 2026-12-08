@@ -242,7 +242,7 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
             <div className="mt-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
               <MiniMetric label="Faturas do mês" value={formatCurrency(summary?.totalFaturas || 0)} detail={`${snapshot?.invoicesToPay.length || 0} faturas`} />
               <MiniMetric label="Cartão em aberto" value={formatCurrency(summary?.totalCartaoAberto || 0)} detail={`${snapshot?.openPurchases.length || 0} compras futuras`} />
-              <MiniMetric label="Saldo do mês" value={formatCurrency(saldo)} detail={saldo >= 0 ? 'caixa respirando' : 'mais saida do que entrada'} />
+              <MiniMetric label="Saldo do mês" value={formatCurrency(saldo)} detail={saldo >= 0 ? 'caixa respirando' : 'mais saída do que entrada'} />
             </div>
           </div>
         </div>
@@ -307,7 +307,7 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
         <SectionShell
           eyebrow="Comparativo"
           title="Mês atual vs anterior"
-          description="Leitura rapida para saber se o caixa apertou, melhorou ou ficou no mesmo ritmo."
+          description="Leitura rápida para saber se o caixa apertou, melhorou ou ficou no mesmo ritmo."
         >
           <div className="grid gap-3">
             <ComparisonCard comparison={comparison} />
