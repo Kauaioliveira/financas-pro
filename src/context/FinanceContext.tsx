@@ -16,7 +16,12 @@ import type {
 } from '../types';
 import { createVaultSaver } from '../lib/vault';
 import type { VaultSaverStatus, VaultStore } from '../lib/vault';
-import { categorizeTransaction, guessCategory, isInvoicePaymentTransaction } from '../utils/categorize';
+import {
+  categorizeTransaction,
+  guessCategory,
+  isInvoicePaymentTransaction,
+  renameLegacyCategory,
+} from '../utils/categorize';
 import { mergeImportedCardPurchases, mergeImportedTransactions } from '../utils/importMerge';
 import type { ImportMergeResult } from '../utils/importMerge';
 import { getInvoiceCloseDate, getInvoiceDueDate, getInvoiceStatus } from '../utils/credit';
@@ -147,6 +152,30 @@ function safeArray<T>(val: unknown): T[] {
   return Array.isArray(val) ? val : [];
 }
 
+/**
+ * Troca o nome antigo da categoria pelo atual (ver renameLegacyCategory).
+ * Roda ao abrir o cofre e ao importar backup, porque categoria é dado gravado:
+ * sem isso, o que foi importado antes dos acentos viraria uma segunda categoria
+ * com o mesmo significado.
+ */
+function withRenamedCategories<T extends { category: string }>(items: T[]): T[] {
+  return items.map(item => {
+    const category = renameLegacyCategory(item.category);
+    return category === item.category ? item : { ...item, category };
+  });
+}
+
+/** Renomeia a categoria do teto e recalcula o id; mantém um teto por id. */
+function withRenamedBudgets(budgets: CategoryBudget[]): CategoryBudget[] {
+  const byId = new Map<string, CategoryBudget>();
+  for (const budget of budgets) {
+    const category = renameLegacyCategory(budget.category);
+    const id = budgetId(category);
+    if (!byId.has(id)) byId.set(id, { ...budget, category, id });
+  }
+  return Array.from(byId.values());
+}
+
 export interface VaultLoadErrorActions {
   error: Error;
   /** Reads the vault again with the same session. */
@@ -189,12 +218,18 @@ export function FinanceProvider({
   const loaded = loadState.status === 'ready';
 
   const applyData = useCallback((data: Record<string, unknown>, backupShape = false) => {
-    setTransactions(safeArray(data.transactions));
+    setTransactions(withRenamedCategories(safeArray<Transaction>(data.transactions)));
     setCardAccounts(safeArray(data.cards));
-    setStoredCardPurchases(safeArray(backupShape ? data.cardPurchases : data.card_purchases));
+    setStoredCardPurchases(
+      withRenamedCategories(safeArray<CardPurchase>(backupShape ? data.cardPurchases : data.card_purchases))
+    );
     setStoredInvoices(safeArray(data.invoices));
-    if (!backupShape || data.rules !== undefined) setRules(safeArray(data.rules));
-    if (!backupShape || data.budgets !== undefined) setBudgets(safeArray(data.budgets));
+    if (!backupShape || data.rules !== undefined) {
+      setRules(withRenamedCategories(safeArray<CategoryRule>(data.rules)));
+    }
+    if (!backupShape || data.budgets !== undefined) {
+      setBudgets(withRenamedBudgets(safeArray<CategoryBudget>(data.budgets)));
+    }
   }, []);
 
   // Load the vault once per mount (or per explicit retry). A new store for the same

@@ -118,8 +118,8 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
       return [
         {
           id: 'bank',
-          title: 'Saidas em conta',
-          description: 'Debito, PIX e transferencias do mes.',
+          title: 'Saídas em conta',
+          description: 'Débito, PIX e transferências do mês.',
           breakdown: bankBreakdown,
         },
       ];
@@ -129,8 +129,8 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
       return [
         {
           id: 'card',
-          title: 'Cartao no mes',
-          description: 'So o que entrou como fatura neste periodo.',
+          title: 'Cartão no mês',
+          description: 'Só o que entrou como fatura neste período.',
           breakdown: cardBreakdown.invoiceBreakdown,
         },
       ];
@@ -140,8 +140,8 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
       return [
         {
           id: 'consolidated',
-          title: 'Visao consolidada',
-          description: 'Conta + faturas do mes, sem incluir compras abertas.',
+          title: 'Visão consolidada',
+          description: 'Conta + faturas do mês, sem incluir compras abertas.',
           breakdown: mergeBreakdowns([bankBreakdown, cardBreakdown.invoiceBreakdown]),
         },
       ];
@@ -150,13 +150,13 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
     return [
       {
         id: 'bank',
-        title: 'Saidas em conta',
-        description: 'Movimentos que sairam direto da conta neste mes.',
+        title: 'Saídas em conta',
+        description: 'Movimentos que saíram direto da conta neste mês.',
         breakdown: bankBreakdown,
       },
       {
         id: 'card',
-        title: 'Cartao no mes',
+        title: 'Cartão no mês',
         description: 'Faturas que realmente passaram a pesar no caixa.',
         breakdown: cardBreakdown.invoiceBreakdown,
       },
@@ -184,10 +184,10 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
               Painel pronto
             </p>
             <h2 className="font-display mt-4 text-xl sm:text-3xl xl:text-4xl font-semibold text-white">
-              O caixa esta vazio, mas a estrutura ja esta pronta.
+              O caixa está vazio, mas a estrutura já está pronta.
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
-              Importe extratos e faturas para comecar a separar conta corrente, compras de cartao e vencimentos do mes.
+              Importe extratos e faturas para começar a separar conta corrente, compras de cartão e vencimentos do mês.
             </p>
           </div>
         </section>
@@ -213,13 +213,13 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
         <div className="relative z-10 grid gap-4 sm:gap-6 xl:grid-cols-[1.2fr_0.8fr] xl:items-start">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-cyan-200/55">
-              Visao mensal
+              Visão mensal
             </p>
             <h2 className="font-display mt-2 sm:mt-3 text-xl sm:text-3xl xl:text-4xl font-semibold text-white">
-              {selectedMonth ? getMonthLabel(selectedMonth) : 'Sem periodo'}
+              {selectedMonth ? getMonthLabel(selectedMonth) : 'Sem período'}
             </h2>
             <p className="mt-2 sm:mt-4 max-w-2xl text-sm leading-6 sm:leading-7 text-slate-300 sm:text-base">
-              As compras no cartao nao entram aqui na data da compra. Elas aparecem quando a fatura vence.
+              As compras no cartão não entram aqui na data da compra. Elas aparecem quando a fatura vence.
             </p>
           </div>
 
@@ -240,9 +240,9 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
             </select>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
-              <MiniMetric label="Faturas do mes" value={formatCurrency(summary?.totalFaturas || 0)} detail={`${snapshot?.invoicesToPay.length || 0} faturas`} />
-              <MiniMetric label="Cartao em aberto" value={formatCurrency(summary?.totalCartaoAberto || 0)} detail={`${snapshot?.openPurchases.length || 0} compras futuras`} />
-              <MiniMetric label="Saldo do mes" value={formatCurrency(saldo)} detail={saldo >= 0 ? 'caixa respirando' : 'mais saida do que entrada'} />
+              <MiniMetric label="Faturas do mês" value={formatCurrency(summary?.totalFaturas || 0)} detail={`${snapshot?.invoicesToPay.length || 0} faturas`} />
+              <MiniMetric label="Cartão em aberto" value={formatCurrency(summary?.totalCartaoAberto || 0)} detail={`${snapshot?.openPurchases.length || 0} compras futuras`} />
+              <MiniMetric label="Saldo do mês" value={formatCurrency(saldo)} detail={saldo >= 0 ? 'caixa respirando' : 'mais saida do que entrada'} />
             </div>
           </div>
         </div>
@@ -252,28 +252,28 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
         <MetricCard
           label="Entradas"
           value={formatCurrency(summary?.totalEntradas || 0)}
-          subtitle="Recebimentos confirmados no mes"
+          subtitle="Recebimentos confirmados no mês"
           icon={<ArrowUpCircle className="h-5 w-5" />}
           accent="linear-gradient(135deg, #22c55e, #14b8a6)"
         />
         <MetricCard
-          label="Saidas em conta"
+          label="Saídas em conta"
           value={formatCurrency((summary?.totalDebito || 0) + (summary?.totalPix || 0) + (summary?.totalTransferencia || 0))}
-          subtitle="Debito, PIX e transferencias"
+          subtitle="Débito, PIX e transferências"
           icon={<ArrowDownCircle className="h-5 w-5" />}
           accent="linear-gradient(135deg, #ef4444, #fb7185)"
         />
         <MetricCard
-          label="Faturas no mes"
+          label="Faturas no mês"
           value={formatCurrency(summary?.totalFaturas || 0)}
-          subtitle="Cartao so pesa quando vira fatura"
+          subtitle="Cartão só pesa quando vira fatura"
           icon={<CreditCard className="h-5 w-5" />}
           accent="linear-gradient(135deg, #f59e0b, #fb7185)"
         />
         <MetricCard
           label="Compras abertas"
           value={formatCurrency(snapshot?.currentOpenTotal || 0)}
-          subtitle="Ainda nao contam nos gastos do periodo"
+          subtitle="Ainda não contam nos gastos do período"
           icon={<FolderClock className="h-5 w-5" />}
           accent="linear-gradient(135deg, #22d3ee, #3b82f6)"
         />
@@ -281,9 +281,9 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <SectionShell
-          eyebrow="Ultimos meses"
+          eyebrow="Últimos meses"
           title="Entradas vs gastos"
-          description="Comparativo simples para enxergar a pressao no caixa depois que as faturas entram no mes certo."
+          description="Comparativo simples para enxergar a pressão no caixa depois que as faturas entram no mês certo."
         >
           <div className="h-[240px] sm:h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -306,7 +306,7 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
 
         <SectionShell
           eyebrow="Comparativo"
-          title="Mes atual vs anterior"
+          title="Mês atual vs anterior"
           description="Leitura rapida para saber se o caixa apertou, melhorou ou ficou no mesmo ritmo."
         >
           <div className="grid gap-3">
@@ -316,12 +316,12 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
               value={biggestMonthCategory?.label || 'Sem destaque'}
               hint={
                 biggestMonthCategory
-                  ? `${formatCurrency(biggestMonthCategory.amount)} do total no periodo`
-                  : 'Sem gastos suficientes neste periodo'
+                  ? `${formatCurrency(biggestMonthCategory.amount)} do total no período`
+                  : 'Sem gastos suficientes neste período'
               }
             />
             <NarrativeRow
-              label="Faturas do mes"
+              label="Faturas do mês"
               value={formatCurrency(snapshot?.totalInvoicesToPay || 0)}
               hint={`${snapshot?.invoicesToPay.length || 0} contas para pagar`}
             />
@@ -342,13 +342,13 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
         <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-200/55">
-              Composicao do mes
+              Composição do mês
             </p>
             <h3 className="font-display mt-2 text-xl sm:text-2xl font-semibold text-white">
               Onde e como o dinheiro saiu
             </h3>
             <p className="mt-2 text-sm leading-7 text-slate-400">
-              Use os filtros para olhar so a conta, so o cartao ou uma leitura consolidada.
+              Use os filtros para olhar só a conta, só o cartão ou uma leitura consolidada.
             </p>
           </div>
 
@@ -357,13 +357,13 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
               Todos
             </FilterChip>
             <FilterChip active={filter === 'bank'} onClick={() => setFilter('bank')}>
-              So saidas da conta
+              Só saídas da conta
             </FilterChip>
             <FilterChip active={filter === 'card'} onClick={() => setFilter('card')}>
-              So cartao no mes
+              Só cartão no mês
             </FilterChip>
             <FilterChip active={filter === 'consolidated'} onClick={() => setFilter('consolidated')}>
-              Visao consolidada
+              Visão consolidada
             </FilterChip>
           </div>
         </div>
@@ -380,8 +380,8 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
             ))
           ) : (
             <EmptyBreakdown
-              title="Sem gastos suficientes neste periodo"
-              description="Importe mais movimentos ou selecione outro mes para liberar a composicao detalhada."
+              title="Sem gastos suficientes neste período"
+              description="Importe mais movimentos ou selecione outro mês para liberar a composição detalhada."
             />
           )}
         </div>
@@ -394,10 +394,10 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
           </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-200/55">
-              Faturas do mes
+              Faturas do mês
             </p>
             <h3 className="font-display mt-2 text-xl sm:text-2xl font-semibold text-white">
-              O que esta entrando no caixa atual
+              O que está entrando no caixa atual
             </h3>
           </div>
         </div>
@@ -419,7 +419,7 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
             ))
           ) : (
             <div className="rounded-[20px] border border-dashed border-white/10 bg-white/[0.03] px-4 py-8 text-center text-sm text-slate-400">
-              Nenhuma fatura entra neste mes.
+              Nenhuma fatura entra neste mês.
             </div>
           )}
         </div>
@@ -544,7 +544,7 @@ function ComparisonCard({
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-500">
-            Ritmo do mes
+            Ritmo do mês
           </p>
           <p className={`mt-3 font-display text-2xl font-semibold ${tone}`}>
             {comparison ? formatCurrency(comparison.currentTotal) : formatCurrency(0)}
@@ -556,11 +556,11 @@ function ComparisonCard({
       </div>
       <p className="mt-4 text-sm leading-6 text-slate-300">
         {comparison
-          ? `${comparison.deltaAmount >= 0 ? 'Variou' : 'Cedeu'} ${formatCurrency(Math.abs(comparison.deltaAmount))} (${Math.abs(comparison.deltaPercent).toFixed(1)}%) contra o mes anterior.`
-          : 'Sem base suficiente para comparar este periodo.'}
+          ? `${comparison.deltaAmount >= 0 ? 'Variou' : 'Cedeu'} ${formatCurrency(Math.abs(comparison.deltaAmount))} (${Math.abs(comparison.deltaPercent).toFixed(1)}%) contra o mês anterior.`
+          : 'Sem base suficiente para comparar este período.'}
       </p>
       <p className="mt-2 text-xs text-slate-500">
-        Mes anterior: {comparison ? formatCurrency(comparison.previousTotal) : formatCurrency(0)}
+        Mês anterior: {comparison ? formatCurrency(comparison.previousTotal) : formatCurrency(0)}
       </p>
     </div>
   );
@@ -617,7 +617,7 @@ function BreakdownPanel({
           hint={
             breakdown.largestCategory
               ? `${formatCurrency(breakdown.largestCategory.amount)} - ${(breakdown.largestCategory.share * 100).toFixed(0)}%`
-              : 'Sem gastos suficientes neste periodo'
+              : 'Sem gastos suficientes neste período'
           }
         />
         <HighlightCard
@@ -632,8 +632,8 @@ function BreakdownPanel({
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <BreakdownList title="Onde gastei" items={breakdown.byCategory} emptyMessage="Sem categorias neste periodo." />
-        <BreakdownList title="Como gastei" items={breakdown.byType} emptyMessage="Sem tipos neste periodo." />
+        <BreakdownList title="Onde gastei" items={breakdown.byCategory} emptyMessage="Sem categorias neste período." />
+        <BreakdownList title="Como gastei" items={breakdown.byType} emptyMessage="Sem tipos neste período." />
       </div>
 
       <div className="mt-4">
@@ -646,7 +646,7 @@ function BreakdownPanel({
               <div key={item.label} className="flex items-center justify-between gap-3 rounded-2xl border border-white/8 bg-slate-950/30 px-3 py-2.5">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-100">{item.label}</p>
-                  <p className="mt-1 text-xs text-slate-500">{item.count} lancamento{item.count !== 1 ? 's' : ''}</p>
+                  <p className="mt-1 text-xs text-slate-500">{item.count} lançamento{item.count !== 1 ? 's' : ''}</p>
                 </div>
                 <p className="text-sm font-semibold text-cyan-100">{formatCurrency(item.amount)}</p>
               </div>
@@ -681,7 +681,7 @@ function BreakdownList({
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-100">{item.label}</p>
-                  <p className="mt-1 text-xs text-slate-500">{item.count} lancamento{item.count !== 1 ? 's' : ''}</p>
+                  <p className="mt-1 text-xs text-slate-500">{item.count} lançamento{item.count !== 1 ? 's' : ''}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold text-cyan-100">{formatCurrency(item.amount)}</p>
@@ -738,9 +738,9 @@ function EmptyBreakdown({
 
 function OnboardingCard({ onDismiss }: { onDismiss: () => void }) {
   const steps = [
-    { icon: Upload, title: 'Importe seus extratos', desc: 'CSV, OFX ou PDF do seu banco ou cartao.' },
+    { icon: Upload, title: 'Importe seus extratos', desc: 'CSV, OFX ou PDF do seu banco ou cartão.' },
     { icon: Wand2, title: 'Revise as categorias', desc: 'O app categoriza automaticamente. Ajuste as regras.' },
-    { icon: BarChart3, title: 'Acompanhe o mes', desc: 'Veja entradas, saidas, faturas e compras abertas.' },
+    { icon: BarChart3, title: 'Acompanhe o mês', desc: 'Veja entradas, saídas, faturas e compras abertas.' },
   ];
 
   return (
@@ -751,7 +751,7 @@ function OnboardingCard({ onDismiss }: { onDismiss: () => void }) {
             Primeiros passos
           </p>
           <h3 className="font-display mt-2 text-xl font-semibold text-white">
-            Como comecar
+            Como começar
           </h3>
         </div>
         <button

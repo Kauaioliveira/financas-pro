@@ -89,13 +89,13 @@ export function CreditCardView() {
           <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-cyan-200/55">
-                Modulo de cartao
+                Módulo de cartão
               </p>
               <h2 className="font-display mt-2 sm:mt-3 text-xl sm:text-3xl xl:text-4xl font-semibold text-white">
                 Ciclo real da fatura
               </h2>
               <p className="mt-2 sm:mt-4 max-w-2xl text-sm leading-6 sm:leading-7 text-slate-300 sm:text-base">
-                Compras ficam separadas do caixa mensal e so entram no painel quando a fatura realmente vence.
+                Compras ficam separadas do caixa mensal e só entram no painel quando a fatura realmente vence.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -114,7 +114,7 @@ export function CreditCardView() {
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 shadow-[0_18px_40px_rgba(34,211,238,0.25)] transition hover:-translate-y-[1px]"
               >
                 <Plus className="h-4 w-4" />
-                Novo cartao
+                Novo cartão
               </button>
             </div>
           </div>
@@ -122,7 +122,7 @@ export function CreditCardView() {
 
         <Metric
           icon={<CreditCard className="h-5 w-5" />}
-          label="Cartoes ativos"
+          label="Cartões ativos"
           value={`${cardAccounts.filter(card => card.active).length}`}
           detail={`${cardAccounts.length} cadastrados`}
         />
@@ -136,7 +136,7 @@ export function CreditCardView() {
           icon={<Receipt className="h-5 w-5" />}
           label="Faturas pendentes"
           value={formatCurrency(totalPendingInvoices)}
-          detail={nextInvoice ? `Proxima: ${formatDate(nextInvoice.dueDate)}` : 'Nenhuma fatura pendente'}
+          detail={nextInvoice ? `Próxima: ${formatDate(nextInvoice.dueDate)}` : 'Nenhuma fatura pendente'}
         />
       </section>
 
@@ -152,19 +152,19 @@ export function CreditCardView() {
         <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-200/55">
-              Analise do cartao
+              Análise do cartão
             </p>
             <h3 className="font-display mt-2 text-xl sm:text-2xl font-semibold text-white">
-              Onde a fatura pesa e o que ainda esta aberto
+              Onde a fatura pesa e o que ainda está aberto
             </h3>
             <p className="mt-2 text-sm leading-6 sm:leading-7 text-slate-400">
-              O resumo do cartao olha o mes de pagamento da fatura e separa o que ainda nao entrou no caixa.
+              O resumo do cartão olha o mês de pagamento da fatura e separa o que ainda não entrou no caixa.
             </p>
           </div>
 
           <div className="w-full lg:w-[260px]">
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-slate-400">
-              Mes analisado
+              Mês analisado
             </p>
             <select
               value={selectedMonth}
@@ -182,7 +182,7 @@ export function CreditCardView() {
 
         <div className="mt-6 grid gap-4 xl:grid-cols-3">
           <HighlightMetric
-            label="Fatura do mes"
+            label="Fatura do mês"
             value={formatCurrency(selectedBreakdown?.invoiceBreakdown.total || 0)}
             detail={`${selectedInvoices.length} fatura${selectedInvoices.length !== 1 ? 's' : ''} neste ciclo`}
           />
@@ -192,22 +192,22 @@ export function CreditCardView() {
             detail={`${selectedOpenPurchases.length} compra${selectedOpenPurchases.length !== 1 ? 's' : ''} ainda fora do caixa`}
           />
           <HighlightMetric
-            label="Apos fechamento"
+            label="Após fechamento"
             value={formatCurrency(selectedBreakdown?.afterClosingTotal || 0)}
-            detail={`${selectedBreakdown?.afterClosingCount || 0} compra${selectedBreakdown?.afterClosingCount !== 1 ? 's' : ''} vao para meses futuros`}
+            detail={`${selectedBreakdown?.afterClosingCount || 0} compra${selectedBreakdown?.afterClosingCount !== 1 ? 's' : ''} vão para meses futuros`}
           />
         </div>
 
         <div className="mt-6 grid gap-4 xl:grid-cols-2">
           <BreakdownBlock
-            title="Fatura do mes"
-            description="O que ja virou gasto do mes e vai aparecer no seu caixa."
+            title="Fatura do mês"
+            description="O que já virou gasto do mês e vai aparecer no seu caixa."
             breakdown={selectedBreakdown?.invoiceBreakdown || emptyBreakdown()}
             tone="invoice"
           />
           <BreakdownBlock
             title="Compras abertas"
-            description="O que voce ja comprou, mas ainda nao virou gasto mensal."
+            description="O que você já comprou, mas ainda não virou gasto mensal."
             breakdown={selectedBreakdown?.openBreakdown || emptyBreakdown()}
             tone="open"
           />
@@ -219,17 +219,17 @@ export function CreditCardView() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-200/55">
-                Cartoes
+                Cartões
               </p>
               <h3 className="font-display mt-2 text-xl sm:text-2xl font-semibold text-white">
-                Cadastro e configuracao
+                Cadastro e configuração
               </h3>
             </div>
           </div>
 
           <div className="mt-5 grid gap-3">
             {cardAccounts.length === 0 ? (
-              <EmptyBlock message="Nenhum cartao cadastrado ainda. Crie o primeiro para liberar a importacao de faturas." />
+              <EmptyBlock message="Nenhum cartão cadastrado ainda. Crie o primeiro para liberar a importação de faturas." />
             ) : (
               cardAccounts.map(card => (
                 <div key={card.id} className="rounded-[20px] border border-white/8 bg-white/[0.03] p-4">
@@ -254,7 +254,7 @@ export function CreditCardView() {
                     <button
                       onClick={() => openEditCard(card)}
                       className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:bg-white/[0.08]"
-                      title="Editar cartao"
+                      title="Editar cartão"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -272,7 +272,7 @@ export function CreditCardView() {
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-200/55">
-                Proxima leitura
+                Próxima leitura
               </p>
               <h3 className="font-display mt-2 text-xl sm:text-2xl font-semibold text-white">
                 Faturas do ciclo
@@ -364,14 +364,14 @@ export function CreditCardView() {
               Compras futuras
             </p>
             <h3 className="font-display mt-2 text-2xl font-semibold text-white">
-              O que ainda nao virou gasto do mes
+              O que ainda não virou gasto do mês
             </h3>
           </div>
         </div>
 
         <div className="mt-5 grid gap-3">
           {cardPurchases.filter(purchase => purchase.status !== 'paga').length === 0 ? (
-            <EmptyBlock message="Nao ha compras em aberto no momento." />
+            <EmptyBlock message="Não há compras em aberto no momento." />
           ) : (
             cardPurchases
               .filter(purchase => purchase.status !== 'paga')
@@ -511,7 +511,7 @@ function BreakdownBlock({
           value={breakdown.topMerchants[0]?.label || 'Sem destaque'}
           hint={
             breakdown.topMerchants[0]
-              ? `${formatCurrency(breakdown.topMerchants[0].amount)} no periodo`
+              ? `${formatCurrency(breakdown.topMerchants[0].amount)} no período`
               : 'Sem dados suficientes'
           }
         />
@@ -532,7 +532,7 @@ function BreakdownBlock({
               <div key={item.label} className="flex items-center justify-between gap-3 rounded-2xl border border-white/8 bg-slate-950/30 px-3 py-2.5">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-100">{item.label}</p>
-                  <p className="mt-1 text-xs text-slate-500">{item.count} lancamento{item.count !== 1 ? 's' : ''}</p>
+                  <p className="mt-1 text-xs text-slate-500">{item.count} lançamento{item.count !== 1 ? 's' : ''}</p>
                 </div>
                 <p className={`text-sm font-semibold ${accentClass}`}>{formatCurrency(item.amount)}</p>
               </div>
@@ -567,7 +567,7 @@ function BreakdownList({
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-100">{item.label}</p>
-                  <p className="mt-1 text-xs text-slate-500">{item.count} lancamento{item.count !== 1 ? 's' : ''}</p>
+                  <p className="mt-1 text-xs text-slate-500">{item.count} lançamento{item.count !== 1 ? 's' : ''}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold text-slate-100">{formatCurrency(item.amount)}</p>
@@ -581,7 +581,7 @@ function BreakdownList({
           ))
         ) : (
           <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-3 py-4 text-sm text-slate-400">
-            Sem gastos suficientes neste periodo.
+            Sem gastos suficientes neste período.
           </div>
         )}
       </div>

@@ -302,7 +302,7 @@ export function parseCSV(csvText: string, bankName: string, periodInfo?: Stateme
   });
 
   if (!result.data || result.data.length === 0) {
-    throw new Error('Arquivo CSV vazio ou formato invalido');
+    throw new Error('Arquivo CSV vazio ou formato inválido');
   }
 
   const headers = result.meta.fields || [];
@@ -467,14 +467,14 @@ function parseGenericCardCSV(csvText: string, context: CardParserContext): Parse
   });
 
   const headers = result.meta.fields || [];
-  if (!headers.length) throw new Error('CSV do cartao sem cabecalho reconhecivel.');
+  if (!headers.length) throw new Error('CSV do cartão sem cabeçalho reconhecível.');
 
   const dateCol = findColumn(headers, ['data', 'date', 'compra', 'lancamento']);
   const descCol = findColumn(headers, ['descricao', 'descri', 'historico', 'estabelecimento', 'detalhe', 'memo']);
   const amountCol = findColumn(headers, ['valor', 'amount', 'total', 'parcela', 'compra']);
 
   if (!dateCol || !descCol || !amountCol) {
-    throw new Error('Nao encontrei colunas de data, descricao e valor no CSV do cartao.');
+    throw new Error('Não encontrei colunas de data, descrição e valor no CSV do cartão.');
   }
 
   return result.data
@@ -612,7 +612,7 @@ function parseNeonBankStatementPdf(pdfText: string, bankName: string, dateCtx: S
   }
 
   if (!transactions.length) {
-    throw new Error('Nao consegui ler as movimentacoes desse PDF da Neon.');
+    throw new Error('Não consegui ler as movimentações desse PDF da Neon.');
   }
 
   return transactions;
@@ -735,7 +735,7 @@ function parseBanrisulBankStatementPdf(pdfText: string, bankName: string, dateCt
 
   if (!transactions.length) {
     throw new Error(
-      'Nao consegui ler as movimentacoes desse PDF do Banrisul. Confirme se o PDF tem texto selecionavel (nao e imagem). Se o layout mudou, envie um exemplo para ajustarmos o leitor.'
+      'Não consegui ler as movimentações desse PDF do Banrisul. Confirme se o PDF tem texto selecionável (não é imagem). Se o layout mudou, envie um exemplo para ajustarmos o leitor.'
     );
   }
 
@@ -745,7 +745,7 @@ function parseBanrisulBankStatementPdf(pdfText: string, bankName: string, dateCt
 function parseGenericCardPdf(pdfText: string, context: CardParserContext): ParsedCardPurchaseInput[] {
   if (looksLikeNeonBankStatement(pdfText)) {
     throw new Error(
-      'Esse PDF parece ser um extrato da conta digital Neon, nao uma fatura do cartao. Importe em "Extrato bancario".'
+      'Esse PDF parece ser um extrato da conta digital Neon, não uma fatura do cartão. Importe em "Extrato bancário".'
     );
   }
 
@@ -826,7 +826,7 @@ function parseGenericCardPdf(pdfText: string, context: CardParserContext): Parse
   if (!rows.length) {
     const sample = lines.slice(0, 10).join(' | ');
     throw new Error(
-      `Nao consegui identificar compras nesse PDF. Amostra lida: ${sample.slice(0, 220)}`
+      `Não consegui identificar compras nesse PDF. Amostra lida: ${sample.slice(0, 220)}`
     );
   }
 
@@ -895,7 +895,7 @@ export async function parseBankStatementFile(
     const periodInfo = extractStatementPeriodInfo(pdfText);
     const parser = resolveBankPdfParser(bankName);
     if (!parser) {
-      throw new Error(`PDF bancario ainda nao suportado para ${bankName}. Use CSV, OFX ou QFX.`);
+      throw new Error(`PDF bancário ainda não suportado para ${bankName}. Use CSV, OFX ou QFX.`);
     }
     const transactions = parser(pdfText, bankName, periodInfo.dateContext);
     const inputLinesApprox = pdfText.split(/\r?\n/).filter(l => l.trim().length > 0).length;

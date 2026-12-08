@@ -5,6 +5,7 @@ import {
   getTypeLabel,
   guessCategory,
   isInvoicePaymentTransaction,
+  renameLegacyCategory,
 } from './categorize';
 import type { CategoryRule } from '../types';
 
@@ -118,10 +119,30 @@ describe('getTypeLabel / getTypeColor', () => {
   });
 });
 
+describe('renameLegacyCategory', () => {
+  it('renames the categories that gained an accent', () => {
+    expect(renameLegacyCategory('Alimentacao')).toBe('Alimentação');
+    expect(renameLegacyCategory('Saude')).toBe('Saúde');
+    expect(renameLegacyCategory('Conta de Agua')).toBe('Conta de Água');
+    expect(renameLegacyCategory('Salario')).toBe('Salário');
+  });
+
+  it('ignores case and surrounding spaces of the stored name', () => {
+    expect(renameLegacyCategory('  ALIMENTACAO ')).toBe('Alimentação');
+  });
+
+  it('keeps every other category untouched', () => {
+    expect(renameLegacyCategory('Alimentação')).toBe('Alimentação');
+    expect(renameLegacyCategory('Mercado')).toBe('Mercado');
+    expect(renameLegacyCategory('Categoria Customizada')).toBe('Categoria Customizada');
+    expect(renameLegacyCategory('')).toBe('');
+  });
+});
+
 describe('guessCategory', () => {
   it('is case-insensitive', () => {
-    expect(guessCategory('SUPERMERCADO EXTRA')).toBe('Alimentacao');
-    expect(guessCategory('supermercado extra')).toBe('Alimentacao');
+    expect(guessCategory('SUPERMERCADO EXTRA')).toBe('Alimentação');
+    expect(guessCategory('supermercado extra')).toBe('Alimentação');
   });
 
   it('prefers dynamic user-defined rules over built-in categories', () => {
@@ -136,14 +157,14 @@ describe('guessCategory', () => {
     const rules: CategoryRule[] = [
       { id: '1', matchText: 'mercado', category: 'Categoria Customizada', enabled: false },
     ];
-    expect(guessCategory('Compra no Mercado Extra', rules)).toBe('Alimentacao');
+    expect(guessCategory('Compra no Mercado Extra', rules)).toBe('Alimentação');
   });
 
   it('skips rules with empty matchText', () => {
     const rules: CategoryRule[] = [
       { id: '1', matchText: '   ', category: 'Categoria Customizada', enabled: true },
     ];
-    expect(guessCategory('Compra no Mercado Extra', rules)).toBe('Alimentacao');
+    expect(guessCategory('Compra no Mercado Extra', rules)).toBe('Alimentação');
   });
 
   it('applies the first matching dynamic rule in list order', () => {
@@ -167,16 +188,16 @@ describe('guessCategory', () => {
   });
 
   it('categorizes common merchant/keyword patterns', () => {
-    expect(guessCategory('IFOOD DELIVERY')).toBe('Alimentacao');
-    expect(guessCategory('DROGARIA SAO PAULO')).toBe('Saude');
+    expect(guessCategory('IFOOD DELIVERY')).toBe('Alimentação');
+    expect(guessCategory('DROGARIA SAO PAULO')).toBe('Saúde');
     expect(guessCategory('UBER TRIP')).toBe('Transporte');
     expect(guessCategory('NETFLIX.COM')).toBe('Entretenimento');
     expect(guessCategory('ENEL DISTRIBUICAO')).toBe('Conta de Luz');
-    expect(guessCategory('SABESP AGUA')).toBe('Conta de Agua');
+    expect(guessCategory('SABESP AGUA')).toBe('Conta de Água');
     expect(guessCategory('CLARO CELULAR')).toBe('Telefone');
     expect(guessCategory('NET WIFI INTERNET')).toBe('Internet');
     expect(guessCategory('ALUGUEL APARTAMENTO')).toBe('Moradia');
-    expect(guessCategory('PAGAMENTO DE SALARIO')).toBe('Salario');
+    expect(guessCategory('PAGAMENTO DE SALARIO')).toBe('Salário');
     expect(guessCategory('PIX RECEBIDO DE FULANO')).toBe('Entrada');
   });
 

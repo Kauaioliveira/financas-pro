@@ -182,7 +182,7 @@ describe('parseCSV', () => {
   });
 
   it('throws a descriptive error for an empty CSV', () => {
-    expect(() => parseCSV('', 'TestBank')).toThrow('Arquivo CSV vazio ou formato invalido');
+    expect(() => parseCSV('', 'TestBank')).toThrow('Arquivo CSV vazio ou formato inválido');
   });
 
   it('falls back to header-less positional parsing when no known columns are found', () => {
@@ -298,7 +298,7 @@ describe('PDF parsing (via mocked pdfjs-dist)', () => {
   it('throws when the bank has no registered PDF parser', async () => {
     const file = makeFile('%PDF-1.4 fake', 'extrato.pdf', 'application/pdf');
     await expect(parseBankStatementFile(file, 'Banco Desconhecido')).rejects.toThrow(
-      'PDF bancario ainda nao suportado para Banco Desconhecido. Use CSV, OFX ou QFX.',
+      'PDF bancário ainda não suportado para Banco Desconhecido. Use CSV, OFX ou QFX.',
     );
   });
 
@@ -306,7 +306,7 @@ describe('PDF parsing (via mocked pdfjs-dist)', () => {
     pdfState.items = []; // No extractable text at all.
     const file = makeFile('%PDF-1.4 fake', 'extrato.pdf', 'application/pdf');
     await expect(parseBankStatementFile(file, 'Neon')).rejects.toThrow(
-      'Nao consegui ler as movimentacoes desse PDF da Neon.',
+      'Não consegui ler as movimentações desse PDF da Neon.',
     );
   });
 
@@ -314,7 +314,7 @@ describe('PDF parsing (via mocked pdfjs-dist)', () => {
     pdfState.items = [];
     const file = makeFile('%PDF-1.4 fake', 'extrato.pdf', 'application/pdf');
     await expect(parseBankStatementFile(file, 'Banrisul')).rejects.toThrow(
-      /Nao consegui ler as movimentacoes desse PDF do Banrisul/,
+      /Não consegui ler as movimentações desse PDF do Banrisul/,
     );
   });
 
@@ -334,7 +334,7 @@ describe('PDF parsing (via mocked pdfjs-dist)', () => {
     };
     const file = makeFile('%PDF-1.4 fake', 'fatura.pdf', 'application/pdf');
     await expect(parseCardStatementFile(file, card)).rejects.toThrow(
-      /Nao consegui identificar compras nesse PDF/,
+      /Não consegui identificar compras nesse PDF/,
     );
   });
 
