@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  applyPurchaseStatuses,
   buildCardPurchase,
   getCardCycleMonth,
   getInvoiceCloseDate,
   getInvoiceDueDate,
   getInvoicePaymentMonth,
   getInvoiceStatus,
+  recalculateInvoices,
 } from './credit';
-import type { CardAccount, CardPurchase } from '../types';
+import type { CardAccount, CardInvoice, CardPurchase } from '../types';
 
 const CARD: CardAccount = {
   id: 'card-1',
@@ -149,5 +151,110 @@ describe('buildCardPurchase', () => {
     expect(purchase.id).toBe('p1');
     expect(purchase.description).toBe('Loja Teste');
     expect(purchase.amount).toBe(100);
+  });
+});
+
+
+/**
+ * O que foi observado no app: depois de marcar faturas como pagas, o card
+ * "Compras em aberto" (CreditCardView) continuaria somando tudo, enquanto
+ * "Faturas pendentes" cairia certo.
+ *
+ * As duas contas saem da mesma dupla de funcoes: recalculateInvoices monta as
+ * faturas (e o status de cada uma) e applyPurchaseStatuses leva esse status
+ * para cada compra, pela chave `cartao:ciclo`.
+ */
+describe('recalculateInvoices + applyPurchaseStatuses', () => {
+  const NEON: CardAccount = { ...CARD, id: 'card-neon', name: 'Neon Mais', closingDay: 28, dueDay: 8 };
+
+  function purchase(id: string, date: string, cycleMonth: string, amount: number): CardPurchase {
+    return {
+      id,
+      cardId: NEON.id,
+      cardName: NEON.name,
+      bankName: NEON.bankName,
+      date,
+      description: `COMPRA ${id}`,
+      amount,
+      category: 'Outros',
+      cycleMonth,
+      // Recalculado a partir da fatura; aqui vale como veio do import.
+      paymentMonth: '2026-01',
+      status: 'aberta',
+      sourceFormat: 'csv',
+      sourceName: 'fatura.csv',
+    };
+  }
+
+  /** Marca como paga a fatura do ciclo, como faz markInvoicePaid. */
+  function paga(cycleMonth: string): CardInvoice {
+    return { id: `${NEON.id}:${cycleMonth}`, paid: true } as CardInvoice;
+  }
+
+  /** Mesma conta do card "Compras em aberto" em CreditCardView. */
+  function totalOpen(purchases: CardPurchase[]): number {
+    return purchases.filter(item => item.status !== 'paga').reduce((sum, item) => sum + item.amount, 0);
+  }
+
+  /** Mesma conta do card "Faturas pendentes" em CreditCardView. */
+  function totalPendingInvoices(invoices: CardInvoice[]): number {
+    return invoices.filter(invoice => !invoice.paid).reduce((sum, invoice) => sum + invoice.total, 0);
+  }
+
+  const PURCHASES = [
+    purchase('jun', '2026-06-15', '2026-06', 100),
+    purchase('jul', '2026-07-15', '2026-07', 200),
+    purchase('ago', '2026-08-15', '2026-08', 400),
+    purchase('set', '2026-09-15', '2026-09', 800),
+  ];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Mesma data do roteiro de capturas: os ciclos de junho a agosto ja
+    // fecharam e o de setembro ainda esta aberto.
+    vi.setSystemTime(new Date('2026-09-18T12:00:00-03:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('counts every purchase while no invoice is paid', () => {
+    const invoices = recalculateInvoices([NEON], PURCHASES, []);
+    const purchases = applyPurchaseStatuses(PURCHASES, invoices);
+
+    expect(invoices).toHaveLength(4);
+    expect(totalOpen(purchases)).toBe(1500);
+    expect(totalPendingInvoices(invoices)).toBe(1500);
+  });
+
+  it('drops the purchases of paid invoices, in step with the pending invoices', () => {
+    const invoices = recalculateInvoices([NEON], PURCHASES, [paga('2026-06'), paga('2026-07'), paga('2026-08')]);
+    const purchases = applyPurchaseStatuses(PURCHASES, invoices);
+
+    expect(invoices.filter(invoice => invoice.paid)).toHaveLength(3);
+    // Sobra so a compra do ciclo de setembro, que ninguem pagou.
+    expect(totalOpen(purchases)).toBe(800);
+    expect(totalPendingInvoices(invoices)).toBe(800);
+  });
+
+  it('marks the purchases of the paid invoice, and only those', () => {
+    const invoices = recalculateInvoices([NEON], PURCHASES, [paga('2026-07')]);
+    const statuses = Object.fromEntries(
+      applyPurchaseStatuses(PURCHASES, invoices).map(item => [item.id, item.status])
+    );
+
+    expect(statuses).toEqual({ jun: 'fechada', jul: 'paga', ago: 'fechada', set: 'aberta' });
+  });
+
+  it('keeps a purchase open when its card is gone: there is no invoice to take the status from', () => {
+    // Unico caminho conhecido para o sintoma relatado — e nele as faturas
+    // tambem somem, entao "Faturas pendentes" zera junto.
+    const invoices = recalculateInvoices([], PURCHASES, []);
+    const purchases = applyPurchaseStatuses(PURCHASES, invoices);
+
+    expect(invoices).toHaveLength(0);
+    expect(totalOpen(purchases)).toBe(1500);
+    expect(totalPendingInvoices(invoices)).toBe(0);
   });
 });
