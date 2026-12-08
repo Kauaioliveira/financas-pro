@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-@custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
-
 @theme {
   /* Base da escala de espaçamento do Tailwind (padrão 0.25rem).
      Reduzir aqui encolhe padding/margin/gap/width proporcionalmente
@@ -42,6 +40,8 @@
   --color-slate-950: #020617;
 }
 
+/* Tema unico: escuro, sempre. Nao segue o prefers-color-scheme do sistema —
+   o color-scheme fixo abaixo e o que garante isso nos controles do navegador. */
 :root {
   color-scheme: dark;
   --app-fg: #e5edf7;
@@ -49,15 +49,6 @@
   --app-bg: linear-gradient(160deg, #040814 0%, #09101d 42%, #060b15 100%);
   --app-grid-opacity: 0.35;
   --app-glow-opacity: 0.8;
-}
-
-:root[data-theme='light'] {
-  color-scheme: light;
-  --app-fg: #0f172a;
-  --app-fg-strong: #0b1220;
-  --app-bg: linear-gradient(160deg, #f8fafc 0%, #eef2ff 50%, #f1f5f9 100%);
-  --app-grid-opacity: 0.22;
-  --app-glow-opacity: 0.55;
 }
 
 html {
@@ -185,11 +176,6 @@ body::after {
   box-shadow: inset 1px 0 0 rgba(148, 163, 184, 0.08);
 }
 
-:root[data-theme='light'] .app-main {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(248, 250, 252, 0.92));
-  box-shadow: inset 1px 0 0 rgba(15, 23, 42, 0.06);
-}
-
 .app-main::before {
   content: '';
   position: absolute;
@@ -207,11 +193,6 @@ body::after {
   background: rgba(4, 8, 20, 0.7);
   backdrop-filter: blur(24px);
   border-bottom: 1px solid rgba(148, 163, 184, 0.08);
-}
-
-:root[data-theme='light'] .app-header {
-  background: rgba(255, 255, 255, 0.78);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .shell-icon-button {
@@ -352,19 +333,6 @@ body::after {
   color: #e2e8f0;
 }
 
-.glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.76));
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
-  color: #0f172a;
-}
-
-.glass-dark {
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(16px);
-}
-
 .card-hover {
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -395,14 +363,30 @@ body::after {
   }
 }
 
+/* Topo da aba Cartao de Credito: o bloco de destaque ocupa a linha inteira e
+   os cartoes de numero dividem a linha de baixo. Sem grid-template-columns
+   tudo empilhava em coluna unica mesmo em 1440 px. Os cortes seguem os do
+   resto do app (sm = 640, lg = 1024). */
 .panel-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.875rem;
+}
+
+.panel-grid > .dashboard-hero {
+  grid-column: 1 / -1;
 }
 
 @media (min-width: 640px) {
   .panel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .panel-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

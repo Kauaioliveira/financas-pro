@@ -9,9 +9,18 @@ export type BudgetStatus = 'ok' | 'atencao' | 'estourou';
 /**
  * Id estável derivado da categoria: dois aparelhos que definem o teto da mesma
  * categoria editam o mesmo registro, e a sincronização junta sem duplicar.
+ *
+ * O acento sai do id (não do nome mostrado) para o teto de "Alimentacao",
+ * definido antes de a interface ganhar acentos, continuar valendo para
+ * "Alimentação".
  */
 export function budgetId(category: string): string {
-  return `budget:${category.trim().toLocaleLowerCase('pt-BR')}`;
+  const key = category
+    .trim()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR');
+  return `budget:${key}`;
 }
 
 export function budgetStatus(spent: number, limit: number): BudgetStatus {

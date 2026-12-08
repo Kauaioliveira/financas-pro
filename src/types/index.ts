@@ -1,4 +1,4 @@
-export type TransactionType = 'debito' | 'pix' | 'transferencia' | 'credito';
+export type TransactionType = 'debito' | 'pix' | 'transferencia' | 'credito' | 'entrada';
 
 export type CardImportFormat = 'csv' | 'pdf';
 

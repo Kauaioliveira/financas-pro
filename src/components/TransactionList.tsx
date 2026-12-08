@@ -94,7 +94,7 @@ export function TransactionList() {
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Buscar descricao, categoria ou banco"
+              placeholder="Buscar descrição, categoria ou banco"
               value={search}
               onChange={event => setSearch(event.target.value)}
               className="w-full rounded-2xl border border-white/10 bg-white/[0.06] py-3 pl-10 pr-4 text-sm text-slate-100 outline-none transition focus:border-cyan-200/40 focus:bg-white/[0.08]"
@@ -109,10 +109,11 @@ export function TransactionList() {
                 className="bg-transparent text-sm text-slate-100 outline-none"
               >
                 <option value="all">Todos os tipos</option>
-                <option value="debito">Debito</option>
+                <option value="debito">Débito</option>
                 <option value="pix">PIX</option>
-                <option value="transferencia">Transferencia</option>
-                <option value="credito">Credito</option>
+                <option value="transferencia">Transferência</option>
+                <option value="credito">Crédito</option>
+                <option value="entrada">Entrada</option>
               </select>
             </label>
             <select
@@ -161,7 +162,7 @@ export function TransactionList() {
                       </span>
                       {isInvoicePayment && (
                         <span className="inline-flex rounded-full border border-cyan-300/16 bg-cyan-400/[0.10] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold text-cyan-100">
-                          Liquidacao da fatura
+                          Liquidação da fatura
                         </span>
                       )}
                     </div>

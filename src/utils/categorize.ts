@@ -46,17 +46,43 @@ export function categorizeTransaction(description: string, amount?: number): Tra
     return 'credito';
   }
   if (TRANSFER_KEYWORDS.some(keyword => lower.includes(keyword))) return 'transferencia';
+  // Depois de PIX e transferência: o que entra e não tem origem conhecida é entrada,
+  // nunca débito (era daí que vinha o selo "Débito" em "CREDITO SALARIO").
+  if (isIncoming) return 'entrada';
   if (DEBIT_KEYWORDS.some(keyword => lower.includes(keyword))) return 'debito';
 
   return 'debito';
 }
 
+/**
+ * Categoria antiga (sem acento, como ficou gravada no cofre) -> nome atual.
+ *
+ * Categoria é dado, não rótulo: as transações já importadas guardam o nome que
+ * valia na hora da importação. Sem renomear, "Alimentacao" e "Alimentação"
+ * viravam duas fatias do mesmo gasto no gráfico e o teto do orçamento deixava
+ * de casar. A chave é o nome em minúsculas, então também arruma variações de
+ * caixa ("ALIMENTACAO").
+ */
+const CATEGORY_RENAMES: Record<string, string> = {
+  alimentacao: 'Alimentação',
+  saude: 'Saúde',
+  'conta de agua': 'Conta de Água',
+  salario: 'Salário',
+};
+
+/** Devolve o nome atual da categoria, ou o próprio nome quando não houve renomeio. */
+export function renameLegacyCategory(category: string): string {
+  const key = (category || '').trim().toLocaleLowerCase('pt-BR');
+  return CATEGORY_RENAMES[key] ?? category;
+}
+
 export function getTypeLabel(type: TransactionType): string {
   const labels: Record<TransactionType, string> = {
-    debito: 'Debito',
+    debito: 'Débito',
     pix: 'PIX',
-    transferencia: 'Transferencia',
-    credito: 'Credito',
+    transferencia: 'Transferência',
+    credito: 'Crédito',
+    entrada: 'Entrada',
   };
   return labels[type];
 }
@@ -67,6 +93,7 @@ export function getTypeColor(type: TransactionType): string {
     pix: '#8b5cf6',
     transferencia: '#3b82f6',
     credito: '#f59e0b',
+    entrada: '#10b981',
   };
   return colors[type];
 }
@@ -94,17 +121,17 @@ export function guessCategory(description: string, rules?: CategoryRule[]): stri
   if (/alsomartsupermerc/.test(lower)) return 'Mercado';
   if (/macromix/.test(lower)) return 'Mercado';
 
-  if (/mercado|supermercado|atacad|hortifruti|padaria|acougue/.test(lower)) return 'Alimentacao';
-  if (/restaurante|lanchonete|ifood|rappi|uber\s?eats|mcdonald|burger/.test(lower)) return 'Alimentacao';
-  if (/farmacia|drogaria|droga/.test(lower)) return 'Saude';
+  if (/mercado|supermercado|atacad|hortifruti|padaria|acougue/.test(lower)) return 'Alimentação';
+  if (/restaurante|lanchonete|ifood|rappi|uber\s?eats|mcdonald|burger/.test(lower)) return 'Alimentação';
+  if (/farmacia|drogaria|droga/.test(lower)) return 'Saúde';
   if (/uber|99|taxi|cabify|estacionamento|combustivel|gasolina|etanol|posto/.test(lower)) return 'Transporte';
   if (/netflix|spotify|disney|hbo|amazon|prime|youtube|streaming/.test(lower)) return 'Entretenimento';
   if (/luz|energia|enel|cemig|copel|cpfl|celesc/.test(lower)) return 'Conta de Luz';
-  if (/agua|sabesp|copasa|sanepar/.test(lower)) return 'Conta de Agua';
+  if (/agua|sabesp|copasa|sanepar/.test(lower)) return 'Conta de Água';
   if (/telefone|celular|claro|vivo|tim|oi\s/.test(lower)) return 'Telefone';
   if (/internet|net\s|wifi/.test(lower)) return 'Internet';
   if (/aluguel|condominio|iptu/.test(lower)) return 'Moradia';
-  if (/salario|pagamento\s+de\s+salario|holerite/.test(lower)) return 'Salario';
+  if (/salario|pagamento\s+de\s+salario|holerite/.test(lower)) return 'Salário';
   if (/pix\s*recebido|transferencia\s*recebida|ted\s*recebida|credito\s*em\s*conta/.test(lower)) return 'Entrada';
 
   return 'Outros';

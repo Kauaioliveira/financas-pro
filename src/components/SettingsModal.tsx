@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Settings, X, Moon, Sun, Laptop,
+  Settings, X,
   KeyRound, Eye, EyeOff, Loader2, Shield,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
@@ -8,20 +8,14 @@ import { LegalLinks } from './LegalLinks';
 import { RecoveryKitSettings } from './RecoveryKitSettings';
 import { BackupSettings } from './BackupSettings';
 
-export type ThemePreference = 'dark' | 'light' | 'system';
-
 export function SettingsModal({
   open,
   onClose,
-  theme,
-  onThemeChange,
   exportData,
   importData,
 }: {
   open: boolean;
   onClose: () => void;
-  theme: ThemePreference;
-  onThemeChange: (t: ThemePreference) => void;
   exportData?: () => string;
   importData?: (json: string) => void;
 }) {
@@ -35,12 +29,6 @@ export function SettingsModal({
   const [pwLoading, setPwLoading] = useState(false);
   const [pwMsg, setPwMsg] = useState('');
   const [pwErr, setPwErr] = useState('');
-
-  const effectiveLabel = useMemo(() => {
-    if (theme === 'system') return 'Automatico (segue o sistema)';
-    if (theme === 'light') return 'Claro';
-    return 'Escuro';
-  }, [theme]);
 
   function handleClose() {
     setPwSection(false);
@@ -68,7 +56,7 @@ export function SettingsModal({
     if (!oldPw) { setPwErr('Digite a senha atual.'); return; }
     const rule = provider.validatePassword(newPw);
     if (rule) { setPwErr(rule.replace('A senha', 'A nova senha')); return; }
-    if (newPw !== confirmPw) { setPwErr('As senhas nao conferem.'); return; }
+    if (newPw !== confirmPw) { setPwErr('As senhas não conferem.'); return; }
 
     setPwLoading(true);
     try {
@@ -101,49 +89,19 @@ export function SettingsModal({
 
           <div className="flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-200/55">
-              Preferencias
+              Preferências
             </p>
             <h3 className="font-display mt-2 text-2xl font-semibold text-[color:var(--app-fg-strong)]">
-              Configuracoes
+              Configurações
             </h3>
-            <p className="mt-3 text-sm leading-7 text-slate-400">
-              Tema atual: <span className="font-semibold text-slate-200">{effectiveLabel}</span>
-            </p>
-
-            {/* Theme */}
-            <div className="mt-5">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wide">Tema</p>
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {(['dark', 'light', 'system'] as const).map(t => {
-                  const Icon = t === 'dark' ? Moon : t === 'light' ? Sun : Laptop;
-                  const label = t === 'dark' ? 'Escuro' : t === 'light' ? 'Claro' : 'Auto';
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => onThemeChange(t)}
-                      className={`flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
-                        theme === t
-                          ? 'border-cyan-300/22 bg-cyan-400/[0.10] text-slate-100'
-                          : 'border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Security */}
             <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
               <div className="flex items-center gap-2">
                 <Shield className="h-4 w-4 text-cyan-300/60" />
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wide">Seguranca</p>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wide">Segurança</p>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                Seus dados sao criptografados com AES-256. Ninguem acessa sem sua senha.
+                Seus dados são criptografados com AES-256. Ninguém acessa sem sua senha.
               </p>
 
               {!pwSection ? (
@@ -178,7 +136,7 @@ export function SettingsModal({
                     type={showPw ? 'text' : 'password'}
                     value={newPw}
                     onChange={e => { setNewPw(e.target.value); setPwErr(''); }}
-                    placeholder={mode === 'cloud' ? 'Nova senha (mínimo 12)' : 'Nova senha (minimo 6)'}
+                    placeholder={mode === 'cloud' ? 'Nova senha (mínimo 12)' : 'Nova senha (mínimo 6)'}
                     className="w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-sm text-slate-100 outline-none transition focus:border-cyan-200/40"
                   />
                   <input

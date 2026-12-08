@@ -11,9 +11,13 @@ function budget(category: string, limit: number): CategoryBudget {
 }
 
 describe('budgetId', () => {
-  it('ignores case and surrounding spaces, keeps accents', () => {
+  it('ignores case, surrounding spaces and accents', () => {
     expect(budgetId(' Mercado ')).toBe(budgetId('mercado'));
-    expect(budgetId('Alimentação')).not.toBe(budgetId('Alimentacao'));
+    // O id ignora acento de proposito: o teto criado para 'Alimentacao', antes
+    // de a interface ganhar acentos, continua sendo o mesmo registro de
+    // 'Alimentação' — inclusive na sincronizacao, que junta por id.
+    expect(budgetId('Alimentação')).toBe(budgetId('Alimentacao'));
+    expect(budgetId('Conta de Água')).toBe(budgetId('conta de agua'));
   });
 });
 

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/useAuth';
@@ -13,9 +13,6 @@ import { SettingsModal } from './components/SettingsModal';
 import { VaultLoadErrorScreen } from './components/VaultLoadErrorScreen';
 import { SyncBadge } from './components/SyncBadge';
 import { SyncConflictDialog } from './components/SyncConflictDialog';
-import type { ThemePreference } from './components/SettingsModal';
-
-const THEME_KEY = 'financaspro_theme';
 
 const Dashboard = lazy(async () => ({
   default: (await import('./components/Dashboard')).Dashboard,
@@ -159,15 +156,6 @@ function AppShell({
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [themePreference, setThemePreference] = useState<ThemePreference>(() => {
-    try {
-      const raw = (localStorage.getItem(THEME_KEY) || '').trim();
-      if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
-    } catch {
-      // ignore
-    }
-    return 'system';
-  });
 
   const userName = getDisplayName();
 
@@ -182,46 +170,6 @@ function AppShell({
     return (first + last).toUpperCase().slice(0, 2) || 'U';
   }, [userName]);
 
-  useEffect(() => {
-    function getEffectiveTheme(pref: ThemePreference): 'light' | 'dark' {
-      if (pref === 'light' || pref === 'dark') return pref;
-      const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ?? true;
-      return prefersDark ? 'dark' : 'light';
-    }
-
-    const effective = getEffectiveTheme(themePreference);
-    document.documentElement.dataset.theme = effective;
-
-    if (themePreference !== 'system') return;
-
-    const mql = window.matchMedia?.('(prefers-color-scheme: dark)');
-    if (!mql) return;
-
-    const onChange = () => {
-      const updated = getEffectiveTheme('system');
-      document.documentElement.dataset.theme = updated;
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const anyMql = mql as any;
-    if (typeof anyMql.addEventListener === 'function') anyMql.addEventListener('change', onChange);
-    else if (typeof anyMql.addListener === 'function') anyMql.addListener(onChange);
-
-    return () => {
-      if (typeof anyMql.removeEventListener === 'function') anyMql.removeEventListener('change', onChange);
-      else if (typeof anyMql.removeListener === 'function') anyMql.removeListener(onChange);
-    };
-  }, [themePreference]);
-
-  function handleThemeChange(t: ThemePreference) {
-    setThemePreference(t);
-    try {
-      localStorage.setItem(THEME_KEY, t);
-    } catch {
-      // ignore
-    }
-  }
-
   function handleReset() {
     clearAll();
     setIsResetOpen(false);
@@ -235,13 +183,13 @@ function AppShell({
         <header className="app-header px-4 py-4 sm:px-6 sm:py-5">
           <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.32em] text-cyan-200/55 light:text-cyan-700/70">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.32em] text-cyan-200/55">
                 Central Financeira
               </p>
               <h1 className="font-display text-xl font-semibold text-[color:var(--app-fg-strong)] sm:text-2xl">
                 {tabTitle}
               </h1>
-              <p className="mt-1 text-sm text-slate-400 light:text-slate-500">
+              <p className="mt-1 text-sm text-slate-400">
                 <span className="hidden sm:inline">
                   {new Date().toLocaleDateString('pt-BR', {
                     weekday: 'long',
@@ -319,14 +267,14 @@ function AppShell({
               >
                 <LogOut className="h-[18px] w-[18px]" />
               </button>
-              <div className="ml-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 light:border-slate-900/10 light:bg-slate-900/[0.04]">
+              <div className="ml-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2">
                 <div
                   className="flex h-9 w-9 items-center justify-center rounded-2xl text-xs font-extrabold text-white shadow-[0_20px_40px_rgba(14,165,233,0.28)]"
                   style={{ background: 'linear-gradient(135deg, #22d3ee, #3b82f6)' }}
                 >
                   {userInitials}
                 </div>
-                <span className="hidden text-sm font-semibold text-slate-200 light:text-slate-700 sm:inline">{userName}</span>
+                <span className="hidden text-sm font-semibold text-slate-200 sm:inline">{userName}</span>
               </div>
             </div>
           </div>
@@ -386,8 +334,6 @@ function AppShell({
       <SettingsModal
         open={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        theme={themePreference}
-        onThemeChange={handleThemeChange}
         exportData={exportFinanceBackup}
         importData={importFinanceBackup}
       />

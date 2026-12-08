@@ -90,13 +90,13 @@ export function CardAccountModal({
           </div>
           <div className="flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-200/55">
-              Cartao
+              Cartão
             </p>
             <h3 className="font-display mt-2 text-2xl font-semibold text-[color:var(--app-fg-strong)]">
-              {initialCard ? 'Editar cartao' : 'Novo cartao'}
+              {initialCard ? 'Editar cartão' : 'Novo cartão'}
             </h3>
             <p className="mt-2 text-sm leading-7 text-slate-400">
-              Configure o ciclo real da fatura para o app jogar os gastos no mes certo.
+              Configure o ciclo real da fatura para o app jogar os gastos no mês certo.
             </p>
           </div>
           <button onClick={onClose} className="shell-icon-button h-10 w-10 rounded-xl" title="Fechar">
@@ -107,7 +107,7 @@ export function CardAccountModal({
         <div className="mt-6 grid gap-4">
           <label className="grid gap-2">
             <span className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-              Nome do cartao
+              Nome do cartão
             </span>
             <input
               value={name}
@@ -209,7 +209,7 @@ export function CardAccountModal({
             className="rounded-2xl px-5 py-3 text-sm font-semibold text-white shadow-[0_16px_36px_rgba(34,211,238,0.18)] transition hover:-translate-y-[1px]"
             style={{ background: 'linear-gradient(135deg, #22d3ee, #3b82f6)' }}
           >
-            Salvar cartao
+            Salvar cartão
           </button>
         </div>
       </div>

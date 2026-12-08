@@ -72,13 +72,13 @@ export function describeCardStatementError(err: unknown): string {
   if (name === 'InvalidPDFException' || name === 'MissingPDFException') {
     return 'Esse arquivo não abriu como PDF — pode estar corrompido ou incompleto. Baixe a fatura de novo e tente outra vez.';
   }
-  if (message.startsWith('Nao consegui identificar compras')) {
+  if (message.startsWith('Não consegui identificar compras')) {
     return 'Não encontramos compras nesse PDF. Confira se é a fatura do cartão (e não o extrato da conta) e se o PDF tem texto selecionável — PDF escaneado ou foto não funciona. Se o banco oferecer, envie o CSV.';
   }
   if (message.includes('extrato da conta digital Neon')) {
     return 'Esse PDF parece ser o extrato da conta Neon, não a fatura do cartão. Importe-o na aba Importar Extrato.';
   }
-  if (message.startsWith('CSV do cartao sem cabecalho') || message.startsWith('Nao encontrei colunas')) {
+  if (message.startsWith('CSV do cartão sem cabeçalho') || message.startsWith('Não encontrei colunas')) {
     return 'Não encontramos as colunas de data, descrição e valor nesse CSV. Confira se é o CSV da fatura exportado pelo banco, sem linhas extras antes do cabeçalho.';
   }
   return 'Não foi possível ler esse arquivo. Confira se é a fatura do cartão em CSV ou em PDF com texto selecionável.';

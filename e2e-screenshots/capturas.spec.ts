@@ -133,7 +133,7 @@ test.describe('Capturas do README', () => {
     const previaExtrato = page.getByRole('heading', { name: /pré-visualização/i });
     await expect(previaExtrato).toBeVisible({ timeout: 15_000 });
     // A graça da tela é a tabela categorizada, não a área de upload.
-    await trazerParaOTopo(page.locator('.glass').filter({ has: previaExtrato }));
+    await trazerParaOTopo(page.locator('.dark-surface').filter({ has: previaExtrato }));
     await capturar(page, 'import.png');
 
     await page.getByRole('button', { name: /^importar$/i }).click();

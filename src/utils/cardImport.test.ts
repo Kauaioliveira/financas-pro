@@ -98,7 +98,7 @@ describe('getCardFileFormat', () => {
 
 describe('describeCardStatementError', () => {
   it('never shows the statement sample included by the generic PDF reader', () => {
-    const err = new Error('Nao consegui identificar compras nesse PDF. Amostra lida: JOAO DA SILVA | CPF 123');
+    const err = new Error('Não consegui identificar compras nesse PDF. Amostra lida: JOAO DA SILVA | CPF 123');
     const message = describeCardStatementError(err);
     expect(message).not.toContain('JOAO');
     expect(message).not.toContain('Amostra');
