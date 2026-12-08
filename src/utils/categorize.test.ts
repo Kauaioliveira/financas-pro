@@ -103,10 +103,10 @@ describe('categorizeTransaction', () => {
 
 describe('getTypeLabel / getTypeColor', () => {
   it('returns the expected labels', () => {
-    expect(getTypeLabel('debito')).toBe('Debito');
+    expect(getTypeLabel('debito')).toBe('Débito');
     expect(getTypeLabel('pix')).toBe('PIX');
-    expect(getTypeLabel('transferencia')).toBe('Transferencia');
-    expect(getTypeLabel('credito')).toBe('Credito');
+    expect(getTypeLabel('transferencia')).toBe('Transferência');
+    expect(getTypeLabel('credito')).toBe('Crédito');
     expect(getTypeLabel('entrada')).toBe('Entrada');
   });
 

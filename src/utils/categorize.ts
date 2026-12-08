@@ -78,10 +78,10 @@ export function renameLegacyCategory(category: string): string {
 
 export function getTypeLabel(type: TransactionType): string {
   const labels: Record<TransactionType, string> = {
-    debito: 'Debito',
+    debito: 'Débito',
     pix: 'PIX',
-    transferencia: 'Transferencia',
-    credito: 'Credito',
+    transferencia: 'Transferência',
+    credito: 'Crédito',
     entrada: 'Entrada',
   };
   return labels[type];

@@ -18,6 +18,7 @@ import { createVaultSaver } from '../lib/vault';
 import type { VaultSaverStatus, VaultStore } from '../lib/vault';
 import {
   categorizeTransaction,
+  getTypeLabel,
   guessCategory,
   isInvoicePaymentTransaction,
   renameLegacyCategory,
@@ -74,7 +75,7 @@ function createExpenseBreakdown(
     entries.map(entry => ({ label: entry.type || 'Outros', amount: entry.amount }))
   );
   const merchantResult = buildBreakdownItems(
-    entries.map(entry => ({ label: entry.description || 'Sem descricao', amount: entry.amount }))
+    entries.map(entry => ({ label: entry.description || 'Sem descrição', amount: entry.amount }))
   );
 
   return {
@@ -478,7 +479,7 @@ export function FinanceProvider({
           category: purchase.category,
           description: purchase.description,
           amount: purchase.amount,
-          type: 'Cartao' as const,
+          type: 'Cartão' as const,
         }))
       ),
     [getCardInvoicesByMonth]
@@ -551,16 +552,9 @@ export function FinanceProvider({
         category: transaction.category,
         description: transaction.description,
         amount: transaction.amount,
-        type:
-          transaction.type === 'debito'
-            ? 'Debito'
-            : transaction.type === 'pix'
-              ? 'PIX'
-              : transaction.type === 'transferencia'
-                ? 'Transferencia'
-                : transaction.type === 'entrada'
-                  ? 'Entrada'
-                  : 'Credito',
+        // Mesmo rotulo do selo da transacao, para o grafico "Como gastei" nao
+        // divergir da lista.
+        type: getTypeLabel(transaction.type),
       }));
       return createExpenseBreakdown(entries);
     },
@@ -575,7 +569,7 @@ export function FinanceProvider({
         category: purchase.category,
         description: purchase.description,
         amount: purchase.amount,
-        type: 'Cartao aberto',
+        type: 'Cartão aberto',
       }));
 
       return {
