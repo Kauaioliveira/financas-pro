@@ -14,9 +14,6 @@ export default defineConfig({
     // Desktop, mesmo tamanho para todas as imagens.
     viewport: { width: 1440, height: 1024 },
     deviceScaleFactor: 1,
-    // O app segue o prefers-color-scheme do sistema e o tema escuro é o do README.
-    // Sem isto o Chromium do Playwright pede tema claro e as capturas saem misturadas.
-    colorScheme: 'dark',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
     // O service worker guardaria arquivos antigos e a captura mostraria o app de ontem.
