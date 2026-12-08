@@ -23,6 +23,10 @@ const FAVORITE_BANKS_KEY = 'financaspro_favorite_banks';
 
 type ImportError = { message: string; needsBank?: boolean };
 
+const CTA_GRADIENT = 'linear-gradient(135deg, #22d3ee, #3b82f6)';
+const FOCUS_RING =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300';
+
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
@@ -197,62 +201,67 @@ export function ImportStatement() {
   return (
     <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
       {/* Step 1: Bank selection */}
-      <div className="glass rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 animate-fade-in">
-        <div className="flex flex-wrap items-center gap-3 mb-4 sm:mb-5">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm"
-            style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+      <div className="dark-surface animate-fade-in mb-4 rounded-[16px] p-4 sm:mb-6 sm:rounded-[24px] sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center gap-3 sm:mb-5">
+          <div
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white"
+            style={{ background: CTA_GRADIENT }}
+          >
             1
           </div>
-          <h3 className="text-base sm:text-lg font-bold text-slate-700">Selecione o Banco</h3>
+          <h3 className="text-base font-bold text-white sm:text-lg">Selecione o Banco</h3>
           <button
             type="button"
             onClick={() => setIsBankOpen(true)}
-            className="ml-auto px-3 sm:px-4 py-2 rounded-xl glass font-semibold cursor-pointer flex items-center gap-2 hover:bg-white/80 transition text-sm"
+            className={`ml-auto flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08] sm:px-4 ${FOCUS_RING}`}
             title="Escolher banco"
           >
-            <Building2 className="w-4 h-4 text-slate-500" />
+            <Building2 className="h-4 w-4 text-slate-400" />
             {selectedBank ? 'Trocar' : 'Escolher'}
           </button>
         </div>
         {selectedBank ? (
-          <div className="flex items-center gap-3 sm:gap-4 rounded-2xl border border-white/30 bg-white/40 px-3 sm:px-5 py-3 sm:py-4">
+          <div className="flex items-center gap-3 rounded-2xl border border-white/8 bg-slate-950/35 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
             <div
-              className="w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-md"
+              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white shadow-md sm:h-12 sm:w-12"
               style={{ backgroundColor: selectedBank.color }}
             >
               {selectedBank.letter}
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Banco selecionado</p>
-              <p className="text-sm sm:text-base font-extrabold text-slate-800 truncate">{selectedBank.name}</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Banco selecionado</p>
+              <p className="truncate text-sm font-extrabold text-white sm:text-base">{selectedBank.name}</p>
             </div>
             <button
               type="button"
               onClick={() => setIsBankOpen(true)}
-              className="flex-shrink-0 px-3 sm:px-4 py-2 rounded-xl glass font-semibold cursor-pointer hover:bg-white/80 transition text-sm"
+              className={`flex-shrink-0 cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08] sm:px-4 ${FOCUS_RING}`}
             >
               Trocar
             </button>
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white/50 p-6 text-slate-600">
-            <p className="font-semibold">Nenhum banco selecionado.</p>
-            <p className="text-sm text-slate-500 mt-1">
-              Clique em <strong>Escolher</strong> para selecionar o banco antes de importar.
+          <div className="rounded-2xl border border-dashed border-white/10 bg-slate-950/25 p-6">
+            <p className="font-semibold text-slate-100">Nenhum banco selecionado.</p>
+            <p className="mt-1 text-sm text-slate-400">
+              Clique em <strong className="font-semibold text-slate-200">Escolher</strong> para selecionar o banco
+              antes de importar.
             </p>
           </div>
         )}
       </div>
 
       {/* Step 2: File upload */}
-      <div className="glass rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 animate-fade-in stagger-2">
-        <div className="flex flex-wrap items-center gap-3 mb-4 sm:mb-5">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm"
-            style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+      <div className="dark-surface animate-fade-in stagger-2 mb-4 rounded-[16px] p-4 sm:mb-6 sm:rounded-[24px] sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center gap-3 sm:mb-5">
+          <div
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white"
+            style={{ background: CTA_GRADIENT }}
+          >
             2
           </div>
-          <h3 className="text-base sm:text-lg font-bold text-slate-700">Envie o Arquivo</h3>
-          <span className="text-xs font-medium text-slate-400 ml-auto">CSV, OFX, QFX, PDF</span>
+          <h3 className="text-base font-bold text-white sm:text-lg">Envie o Arquivo</h3>
+          <span className="ml-auto text-xs font-medium text-slate-400">CSV, OFX, QFX, PDF</span>
         </div>
 
         <div
@@ -260,12 +269,12 @@ export function ImportStatement() {
           onDragLeave={() => setIsDragging(false)}
           onDrop={isLoading ? undefined : handleDrop}
           onClick={openFilePicker}
-          className={`relative border-2 border-dashed rounded-2xl p-8 sm:p-16 text-center transition-all duration-300 ${
+          className={`relative rounded-2xl border-2 border-dashed p-8 text-center transition-all duration-300 sm:p-16 ${
             isLoading
-              ? 'border-slate-200 bg-slate-50/30 cursor-wait opacity-70'
+              ? 'cursor-wait border-white/10 bg-slate-950/25 opacity-70'
               : isDragging
-                ? 'border-primary-500 bg-primary-50/50 scale-[1.01] cursor-pointer'
-                : 'border-slate-200 hover:border-primary-400 hover:bg-primary-50/20 cursor-pointer'
+                ? 'cursor-pointer border-cyan-300/60 bg-cyan-400/[0.08] scale-[1.01]'
+                : 'cursor-pointer border-white/12 bg-slate-950/25 hover:border-cyan-300/40 hover:bg-cyan-400/[0.05]'
           }`}
         >
           <input
@@ -279,20 +288,24 @@ export function ImportStatement() {
           />
           {isLoading ? (
             <>
-              <div className="w-16 h-16 mx-auto mb-5 rounded-2xl flex items-center justify-center bg-primary-100">
-                <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
+              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-400/10">
+                <Loader2 className="h-8 w-8 animate-spin text-cyan-200" />
               </div>
-              <p className="text-slate-600 font-semibold text-lg mb-1 [overflow-wrap:anywhere]">Processando {fileName}...</p>
+              <p className="mb-1 text-lg font-semibold text-slate-100 [overflow-wrap:anywhere]">
+                Processando {fileName}...
+              </p>
               <p className="text-sm text-slate-400">Aguarde enquanto o arquivo é lido.</p>
             </>
           ) : (
             <>
-              <div className={`w-16 h-16 mx-auto mb-5 rounded-2xl flex items-center justify-center transition-all ${
-                isDragging ? 'bg-primary-100 scale-110' : 'bg-slate-100'
-              }`}>
-                <Upload className={`w-8 h-8 ${isDragging ? 'text-primary-500' : 'text-slate-400'}`} />
+              <div
+                className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl transition-all ${
+                  isDragging ? 'bg-cyan-400/15 scale-110' : 'bg-white/[0.06]'
+                }`}
+              >
+                <Upload className={`h-8 w-8 ${isDragging ? 'text-cyan-200' : 'text-slate-400'}`} />
               </div>
-              <p className="text-slate-600 font-semibold text-lg mb-1 [overflow-wrap:anywhere]">
+              <p className="mb-1 text-lg font-semibold text-slate-100 [overflow-wrap:anywhere]">
                 {fileName ? `📄 ${fileName}` : 'Arraste o arquivo aqui'}
               </p>
               <p className="text-sm text-slate-400">
@@ -307,21 +320,20 @@ export function ImportStatement() {
       {error && (
         <div
           role="alert"
-          className="animate-scale-in rounded-2xl p-4 mb-6 flex items-start gap-3"
-          style={{ background: 'linear-gradient(135deg, #fef2f2, #fee2e2)' }}
+          className="animate-scale-in mb-6 flex items-start gap-3 rounded-[20px] border border-rose-400/20 bg-rose-500/10 p-4"
         >
-          <AlertTriangle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-red-800 [overflow-wrap:anywhere]">
+          <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-300" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-rose-100 [overflow-wrap:anywhere]">
               {fileName ? `Não foi possível importar ${fileName}` : 'Não foi possível importar'}
             </p>
-            <p className="mt-1 text-sm text-red-700 [overflow-wrap:anywhere]">{error.message}</p>
+            <p className="mt-1 text-sm leading-6 text-rose-100/85 [overflow-wrap:anywhere]">{error.message}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {error.needsBank ? (
                 <button
                   type="button"
                   onClick={() => setIsBankOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-3 py-1.5 text-xs font-semibold text-red-800 transition hover:bg-white"
+                  className={`inline-flex items-center gap-1.5 rounded-xl border border-rose-300/25 bg-rose-400/10 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-400/20 ${FOCUS_RING}`}
                 >
                   <Building2 className="h-3.5 w-3.5" />
                   Escolher banco
@@ -330,7 +342,7 @@ export function ImportStatement() {
                 <button
                   type="button"
                   onClick={openFilePicker}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-3 py-1.5 text-xs font-semibold text-red-800 transition hover:bg-white"
+                  className={`inline-flex items-center gap-1.5 rounded-xl border border-rose-300/25 bg-rose-400/10 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-400/20 ${FOCUS_RING}`}
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Escolher outro arquivo
@@ -342,9 +354,9 @@ export function ImportStatement() {
             onClick={() => setError(null)}
             title="Fechar mensagem de erro"
             aria-label="Fechar mensagem de erro"
-            className="cursor-pointer hover:opacity-70 transition-opacity"
+            className={`cursor-pointer rounded-lg p-1 text-rose-200/70 transition hover:text-rose-100 ${FOCUS_RING}`}
           >
-            <X className="w-4 h-4 text-red-400" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -352,45 +364,45 @@ export function ImportStatement() {
       {importResult && (
         <div
           role="status"
-          className="animate-scale-in rounded-2xl p-4 mb-6 flex items-start gap-3"
-          style={{
-            background:
-              importResult.added.length > 0
-                ? 'linear-gradient(135deg, #ecfdf5, #d1fae5)'
-                : 'linear-gradient(135deg, #f8fafc, #eef2ff)',
-          }}
+          className={`animate-scale-in mb-6 flex items-start gap-3 rounded-[20px] border p-4 ${
+            importResult.added.length > 0
+              ? 'border-emerald-400/20 bg-emerald-500/10'
+              : 'border-white/10 bg-white/[0.04]'
+          }`}
         >
           {importResult.added.length > 0 ? (
-            <CheckCircle className="w-5 h-5 text-emerald-500 mt-0.5 flex-shrink-0" />
+            <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-300" />
           ) : (
-            <Info className="w-5 h-5 text-primary-500 mt-0.5 flex-shrink-0" />
+            <Info className="mt-0.5 h-5 w-5 flex-shrink-0 text-cyan-200" />
           )}
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0 flex-1">
             <p
-              className={`text-sm font-medium ${
-                importResult.added.length > 0 ? 'text-emerald-700' : 'text-slate-700'
+              className={`text-sm font-semibold ${
+                importResult.added.length > 0 ? 'text-emerald-100' : 'text-slate-100'
               }`}
             >
               {describeImportResult(importResult)}
             </p>
             {importResult.skipped.length > 0 && (
               <details className="mt-2">
-                <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-slate-800">
+                <summary
+                  className={`cursor-pointer rounded text-xs font-semibold text-slate-300 hover:text-white ${FOCUS_RING}`}
+                >
                   {importResult.skipped.length === 1
                     ? 'Ver a transação ignorada'
                     : `Ver as ${importResult.skipped.length} transações ignoradas`}
                 </summary>
-                <p className="mt-2 text-xs text-slate-600">
+                <p className="mt-2 text-xs text-slate-400">
                   Já havia no app um lançamento com a mesma data, descrição, valor e banco.
                 </p>
-                <ul className="mt-2 max-h-60 divide-y divide-slate-200/70 overflow-y-auto rounded-xl bg-white/60 text-xs">
+                <ul className="mt-2 max-h-60 divide-y divide-white/8 overflow-y-auto rounded-xl border border-white/8 bg-slate-950/35 text-xs">
                   {importResult.skipped.map(tx => (
                     <li key={tx.id} className="flex items-baseline gap-3 px-3 py-2">
-                      <span className="shrink-0 tabular-nums text-slate-500">{formatDate(tx.date)}</span>
-                      <span className="min-w-0 flex-1 truncate text-slate-700">{tx.description}</span>
+                      <span className="shrink-0 tabular-nums text-slate-400">{formatDate(tx.date)}</span>
+                      <span className="min-w-0 flex-1 truncate text-slate-200">{tx.description}</span>
                       <span
                         className={`shrink-0 font-mono tabular-nums ${
-                          tx.amount >= 0 ? 'text-emerald-600' : 'text-red-500'
+                          tx.amount >= 0 ? 'text-emerald-200' : 'text-rose-200'
                         }`}
                       >
                         {formatCurrency(tx.amount)}
@@ -405,9 +417,9 @@ export function ImportStatement() {
             onClick={() => setImportResult(null)}
             title="Fechar mensagem"
             aria-label="Fechar mensagem"
-            className="cursor-pointer hover:opacity-70 transition-opacity"
+            className={`cursor-pointer rounded-lg p-1 text-slate-400 transition hover:text-slate-200 ${FOCUS_RING}`}
           >
-            <X className="w-4 h-4 text-slate-400" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -424,24 +436,24 @@ export function ImportStatement() {
 
       {/* Preview */}
       {preview.length > 0 && (
-        <div className="glass rounded-2xl overflow-hidden animate-scale-in">
-          <div className="p-4 sm:p-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/30">
+        <div className="dark-surface animate-scale-in overflow-hidden rounded-[16px] sm:rounded-[24px]">
+          <div className="flex flex-col gap-3 border-b border-white/8 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 flex-shrink-0 rounded-xl bg-primary-100 flex items-center justify-center">
-                <FileText className="w-5 h-5 text-primary-600" />
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-100">
+                <FileText className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-700">
+                <h3 className="text-sm font-bold text-white sm:text-base">
                   Pré-visualização
                 </h3>
                 <p className="text-xs text-slate-400">{preview.length} transações encontradas</p>
                 {importMeta && (
-                  <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                    <span className="font-semibold text-slate-600">Leitura do arquivo:</span>{' '}
+                  <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                    <span className="font-semibold text-slate-200">Leitura do arquivo:</span>{' '}
                     período detectado: {importMeta.periodLabel ?? 'não identificado no texto'} · ~{importMeta.inputLinesApprox}{' '}
                     linha(s) · {preview.length} lançamento(s).
                     {importMeta.inputLinesApprox > preview.length + 25 && (
-                      <span className="text-amber-700 font-medium">
+                      <span className="font-medium text-amber-200">
                         {' '}
                         Atenção: muitas linhas do arquivo não viraram lançamentos (layout diferente ou cabeçalhos).
                       </span>
@@ -453,14 +465,14 @@ export function ImportStatement() {
             <div className="flex w-full gap-2 sm:w-auto">
               <button
                 onClick={cancelPreview}
-                className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 text-sm font-semibold text-slate-600 glass rounded-xl hover:bg-white/80 cursor-pointer transition-all"
+                className={`flex-1 cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08] sm:flex-initial sm:px-5 ${FOCUS_RING}`}
               >
                 Cancelar
               </button>
               <button
                 onClick={confirmImport}
-                className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 text-sm font-semibold text-white rounded-xl shadow-lg shadow-primary-500/30 flex items-center justify-center gap-2 cursor-pointer transition-all hover:shadow-xl hover:scale-[1.02]"
-                style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+                className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-[0_16px_36px_rgba(34,211,238,0.18)] transition hover:-translate-y-[1px] sm:flex-initial sm:px-5 ${FOCUS_RING}`}
+                style={{ background: CTA_GRADIENT }}
               >
                 <Plus className="w-4 h-4" />
                 Importar
@@ -471,20 +483,20 @@ export function ImportStatement() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-slate-50/50">
-                  <th className="text-left py-3 px-5 text-slate-400 font-semibold text-xs uppercase tracking-wide">Data</th>
-                  <th className="text-left py-3 px-5 text-slate-400 font-semibold text-xs uppercase tracking-wide">Descrição</th>
-                  <th className="text-left py-3 px-5 text-slate-400 font-semibold text-xs uppercase tracking-wide">Tipo</th>
-                  <th className="text-left py-3 px-5 text-slate-400 font-semibold text-xs uppercase tracking-wide">Categoria</th>
-                  <th className="text-right py-3 px-5 text-slate-400 font-semibold text-xs uppercase tracking-wide">Valor</th>
+                <tr className="bg-slate-950/35">
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Data</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Descrição</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Tipo</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Categoria</th>
+                  <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-400">Valor</th>
                 </tr>
               </thead>
               <tbody>
                 {preview.slice(0, 50).map(tx => (
-                  <tr key={tx.id} className="border-t border-slate-100/50 hover:bg-white/40 transition-colors">
-                    <td className="py-3 px-5 text-slate-600 whitespace-nowrap">{formatDate(tx.date)}</td>
-                    <td className="py-3 px-5 text-slate-800 max-w-xs truncate font-medium">{tx.description}</td>
-                    <td className="py-3 px-5">
+                  <tr key={tx.id} className="border-t border-white/8 transition-colors hover:bg-white/[0.04]">
+                    <td className="whitespace-nowrap px-5 py-3 text-slate-300">{formatDate(tx.date)}</td>
+                    <td className="max-w-xs truncate px-5 py-3 font-medium text-white">{tx.description}</td>
+                    <td className="px-5 py-3">
                       <span
                         className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white"
                         style={{ backgroundColor: getTypeColor(tx.type) }}
@@ -492,8 +504,12 @@ export function ImportStatement() {
                         {getTypeLabel(tx.type)}
                       </span>
                     </td>
-                    <td className="py-3 px-5 text-slate-500">{tx.category}</td>
-                    <td className={`py-3 px-5 text-right font-mono font-bold ${tx.amount >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                    <td className="px-5 py-3 text-slate-400">{tx.category}</td>
+                    <td
+                      className={`px-5 py-3 text-right font-mono font-bold ${
+                        tx.amount >= 0 ? 'text-emerald-200' : 'text-rose-200'
+                      }`}
+                    >
                       {formatCurrency(tx.amount)}
                     </td>
                   </tr>
@@ -501,7 +517,7 @@ export function ImportStatement() {
               </tbody>
             </table>
             {preview.length > 50 && (
-              <p className="text-center text-sm text-slate-400 py-4 border-t border-slate-100/50">
+              <p className="border-t border-white/8 py-4 text-center text-sm text-slate-400">
                 Mostrando 50 de {preview.length} transações
               </p>
             )}
@@ -510,27 +526,26 @@ export function ImportStatement() {
       )}
 
       {/* Tips */}
-      <div className="mt-4 sm:mt-6 rounded-2xl p-4 sm:p-6 animate-fade-in stagger-3"
-        style={{ background: 'linear-gradient(135deg, #eef2ff, #e0e7ff)' }}>
-        <h3 className="text-sm font-bold text-primary-700 mb-3 flex items-center gap-2">
-          <Building2 className="w-4 h-4" />
+      <div className="dark-surface-soft animate-fade-in stagger-3 mt-4 rounded-[16px] p-4 sm:mt-6 sm:rounded-[24px] sm:p-6">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-cyan-100">
+          <Building2 className="h-4 w-4" />
           Dicas para exportar o extrato
         </h3>
-        <ul className="text-sm text-primary-600/80 space-y-2">
+        <ul className="space-y-2 text-sm text-slate-400">
           <li className="flex items-start gap-2">
-            <span className="font-bold text-primary-500">Armazenamento:</span>
+            <span className="font-bold text-cyan-200">Armazenamento:</span>
             os dados ficam criptografados no cofre da sua conta. Use Backup nas Configurações para exportar ou restaurar.
           </li>
           <li className="flex items-start gap-2">
-            <span className="font-bold text-primary-500">Neon:</span>
+            <span className="font-bold text-cyan-200">Neon:</span>
             App → Extrato → PDF (ou Compartilhar → CSV). PDF precisa ter texto selecionável, não foto.
           </li>
           <li className="flex items-start gap-2">
-            <span className="font-bold text-primary-500">Mercado Pago:</span>
+            <span className="font-bold text-cyan-200">Mercado Pago:</span>
             App → Atividade → Exportar relatório
           </li>
           <li className="flex items-start gap-2">
-            <span className="font-bold text-primary-500">Banrisul:</span>
+            <span className="font-bold text-cyan-200">Banrisul:</span>
             Internet Banking → Extrato → PDF ou OFX. Se o PDF for só imagem, use OFX ou CSV.
           </li>
         </ul>

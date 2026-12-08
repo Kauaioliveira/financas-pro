@@ -7,6 +7,12 @@ function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+const CTA_GRADIENT = 'linear-gradient(135deg, #22d3ee, #3b82f6)';
+const FOCUS_RING =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300';
+const SECONDARY_BUTTON =
+  'flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] font-semibold text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50';
+
 const COMMON_CATEGORIES = [
   'Mercado',
   'Alimentação',
@@ -157,26 +163,27 @@ export function CategoryRules() {
     <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4 mb-4 sm:mb-6 animate-fade-in">
         <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-800">Regras de Categoria</h2>
-          <p className="text-sm text-slate-500 mt-1 max-w-2xl">
+          <h2 className="font-display text-xl font-semibold text-white sm:text-2xl">Regras de Categoria</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">
             Aqui você cadastra frases/palavras que, quando aparecem na descrição, definem a categoria automaticamente.
-            Ex: <strong>“macromix”</strong> → <strong>Mercado</strong>.
+            Ex: <strong className="font-semibold text-slate-200">“macromix”</strong> →{' '}
+            <strong className="font-semibold text-slate-200">Mercado</strong>.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={importDefaultRules}
-            className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl glass font-semibold cursor-pointer flex items-center gap-2 text-sm"
+            className={`${SECONDARY_BUTTON} px-3 py-2 text-sm sm:px-4 sm:py-2.5 ${FOCUS_RING}`}
             title="Importar regras prontas"
           >
-            <Download className="w-4 h-4 text-slate-500" />
+            <Download className="h-4 w-4 text-slate-400" />
             <span className="hidden sm:inline">Regras prontas</span>
             <span className="sm:hidden">Prontas</span>
           </button>
           <button
             onClick={addRule}
-            className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-white font-semibold shadow-lg shadow-primary-500/20 hover:shadow-xl cursor-pointer flex items-center gap-2 text-sm"
-            style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-white shadow-[0_16px_36px_rgba(34,211,238,0.18)] transition hover:-translate-y-[1px] sm:px-4 sm:py-2.5 ${FOCUS_RING}`}
+            style={{ background: CTA_GRADIENT }}
             title="Adicionar regra"
           >
             <Plus className="w-4 h-4" />
@@ -186,36 +193,37 @@ export function CategoryRules() {
           <button
             onClick={saveAll}
             disabled={rules.length === 0 || hasInvalid}
-            className="px-4 py-2.5 rounded-xl glass font-semibold cursor-pointer flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className={`${SECONDARY_BUTTON} px-4 py-2.5 text-sm ${FOCUS_RING}`}
             title="Salvar regras"
           >
-            <Save className="w-4 h-4 text-slate-500" />
+            <Save className="h-4 w-4 text-slate-400" />
             Salvar
           </button>
           <button
             onClick={applyRulesNow}
             disabled={rules.length === 0 || hasInvalid}
-            className="px-4 py-2.5 rounded-xl glass font-semibold cursor-pointer flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className={`${SECONDARY_BUTTON} px-4 py-2.5 text-sm ${FOCUS_RING}`}
             title="Salvar e aplicar nas transações já importadas"
           >
-            <RefreshCw className="w-4 h-4 text-slate-500" />
+            <RefreshCw className="h-4 w-4 text-slate-400" />
             Aplicar
           </button>
         </div>
       </div>
 
       {changedElsewhere && hasUnsavedEdits && (
-        <div role="alert" className="animate-scale-in rounded-2xl p-4 mb-5 flex flex-col gap-3 sm:flex-row sm:items-center"
-          style={{ background: 'linear-gradient(135deg, #fffbeb, #fef3c7)' }}
+        <div
+          role="alert"
+          className="animate-scale-in mb-5 flex flex-col gap-3 rounded-[20px] border border-amber-300/20 bg-amber-400/10 p-4 sm:flex-row sm:items-center"
         >
-          <AlertTriangle className="hidden w-5 h-5 text-amber-600 sm:block" aria-hidden="true" />
-          <p className="flex-1 text-sm font-semibold text-amber-800">
+          <AlertTriangle className="hidden h-5 w-5 text-amber-200 sm:block" aria-hidden="true" />
+          <p className="flex-1 text-sm font-semibold text-amber-100">
             As regras foram alteradas em outro aparelho. Salvar agora substitui essas alterações pelas desta tela.
           </p>
           <button
             type="button"
             onClick={discardEdits}
-            className="rounded-xl bg-white/70 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            className="rounded-xl border border-amber-200/25 bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100 transition hover:bg-amber-300/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
           >
             Descartar minhas mudanças e carregar
           </button>
@@ -223,54 +231,50 @@ export function CategoryRules() {
       )}
 
       {errorMsg && (
-        <div className="animate-scale-in rounded-2xl p-4 mb-5 flex items-start gap-3"
-          style={{ background: 'linear-gradient(135deg, #fef2f2, #fee2e2)' }}
-        >
-          <AlertTriangle className="w-5 h-5 text-red-500 mt-0.5" />
-          <p className="text-sm font-semibold text-red-700">{errorMsg}</p>
+        <div className="animate-scale-in mb-5 flex items-start gap-3 rounded-[20px] border border-rose-400/20 bg-rose-500/10 p-4">
+          <AlertTriangle className="mt-0.5 h-5 w-5 text-rose-300" />
+          <p className="text-sm font-semibold text-rose-100">{errorMsg}</p>
         </div>
       )}
 
       {savedMsg && (
-        <div className="animate-scale-in rounded-2xl p-4 mb-5 flex items-start gap-3"
-          style={{ background: 'linear-gradient(135deg, #ecfdf5, #d1fae5)' }}
-        >
-          <CheckCircle className="w-5 h-5 text-emerald-600 mt-0.5" />
-          <p className="text-sm font-semibold text-emerald-700">{savedMsg}</p>
+        <div className="animate-scale-in mb-5 flex items-start gap-3 rounded-[20px] border border-emerald-400/20 bg-emerald-500/10 p-4">
+          <CheckCircle className="mt-0.5 h-5 w-5 text-emerald-300" />
+          <p className="text-sm font-semibold text-emerald-100">{savedMsg}</p>
         </div>
       )}
 
-      <div className="glass rounded-2xl overflow-hidden">
+      <div className="dark-surface overflow-hidden rounded-[16px] sm:rounded-[24px]">
         {rules.length === 0 ? (
-          <div className="p-6 sm:p-10 text-center text-slate-500">
-            <p className="font-semibold">Nenhuma regra cadastrada ainda.</p>
-            <p className="text-sm mt-1">Clique em “Nova regra” para começar.</p>
+          <div className="p-6 text-center text-slate-400 sm:p-10">
+            <p className="font-semibold text-slate-100">Nenhuma regra cadastrada ainda.</p>
+            <p className="mt-1 text-sm">Clique em “Nova regra” para começar.</p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100/60">
+          <div className="divide-y divide-white/8">
             {rules.map((rule, idx) => (
-              <div key={rule.id} className="p-3 sm:p-5 hover:bg-white/20 transition-colors">
+              <div key={rule.id} className="p-3 transition-colors hover:bg-white/[0.04] sm:p-5">
                 <div className="flex items-start gap-2 sm:gap-3">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 flex-shrink-0 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 font-extrabold text-xs">
+                  <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-xs font-extrabold text-slate-300 sm:h-8 sm:w-8">
                     {idx + 1}
                   </div>
                   <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3">
                     <div className="md:col-span-6">
-                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                      <label className="text-xs font-bold uppercase tracking-wide text-slate-400">
                         Texto para procurar
                       </label>
                       <input
                         value={rule.matchText}
                         onChange={e => updateRule(rule.id, { matchText: e.target.value })}
                         placeholder='Ex: "macromix"'
-                        className="mt-1 w-full px-4 py-2.5 rounded-xl bg-white/60 border border-white/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        className="mt-1 w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-cyan-200/40 focus:bg-white/[0.08]"
                       />
-                      <p className="text-[11px] text-slate-400 mt-1">
+                      <p className="mt-1 text-[11px] text-slate-400">
                         Dica: não precisa ser igualzinho — basta ser um pedaço do texto.
                       </p>
                     </div>
                     <div className="md:col-span-4">
-                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                      <label className="text-xs font-bold uppercase tracking-wide text-slate-400">
                         Categoria
                       </label>
                       <input
@@ -278,7 +282,7 @@ export function CategoryRules() {
                         value={rule.category}
                         onChange={e => updateRule(rule.id, { category: e.target.value })}
                         placeholder="Ex: Mercado"
-                        className="mt-1 w-full px-4 py-2.5 rounded-xl bg-white/60 border border-white/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        className="mt-1 w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-cyan-200/40 focus:bg-white/[0.08]"
                       />
                       <datalist id="categories">
                         {COMMON_CATEGORIES.map(c => (
@@ -287,12 +291,12 @@ export function CategoryRules() {
                       </datalist>
                     </div>
                     <div className="md:col-span-2 flex items-end gap-2">
-                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-600 cursor-pointer select-none">
+                      <label className="flex cursor-pointer select-none items-center gap-2 text-sm font-semibold text-slate-200">
                         <input
                           type="checkbox"
                           checked={rule.enabled}
                           onChange={e => updateRule(rule.id, { enabled: e.target.checked })}
-                          className="w-4 h-4 rounded"
+                          className="h-4 w-4 rounded accent-cyan-400"
                         />
                         Ativa
                       </label>
@@ -300,7 +304,7 @@ export function CategoryRules() {
                   </div>
                   <button
                     onClick={() => removeRule(rule.id)}
-                    className="p-2 rounded-xl glass text-slate-400 hover:text-red-500 cursor-pointer"
+                    className={`cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-400 transition hover:bg-white/[0.08] hover:text-rose-200 ${FOCUS_RING}`}
                     title="Remover regra"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -312,8 +316,8 @@ export function CategoryRules() {
         )}
       </div>
 
-      <div className="mt-6 text-sm text-slate-500">
-        <p className="font-semibold">Como funciona:</p>
+      <div className="mt-6 text-sm text-slate-400">
+        <p className="font-semibold text-slate-200">Como funciona:</p>
         <ul className="mt-2 space-y-1">
           <li>- Se a descrição contiver o texto da regra (não diferencia maiúsculas/minúsculas), a categoria é aplicada.</li>
           <li>- As regras desta tela têm prioridade máxima, acima das regras automáticas.</li>
