@@ -46,6 +46,9 @@ export function categorizeTransaction(description: string, amount?: number): Tra
     return 'credito';
   }
   if (TRANSFER_KEYWORDS.some(keyword => lower.includes(keyword))) return 'transferencia';
+  // Depois de PIX e transferência: o que entra e não tem origem conhecida é entrada,
+  // nunca débito (era daí que vinha o selo "Débito" em "CREDITO SALARIO").
+  if (isIncoming) return 'entrada';
   if (DEBIT_KEYWORDS.some(keyword => lower.includes(keyword))) return 'debito';
 
   return 'debito';
@@ -57,6 +60,7 @@ export function getTypeLabel(type: TransactionType): string {
     pix: 'PIX',
     transferencia: 'Transferencia',
     credito: 'Credito',
+    entrada: 'Entrada',
   };
   return labels[type];
 }
@@ -67,6 +71,7 @@ export function getTypeColor(type: TransactionType): string {
     pix: '#8b5cf6',
     transferencia: '#3b82f6',
     credito: '#f59e0b',
+    entrada: '#10b981',
   };
   return colors[type];
 }

@@ -113,6 +113,7 @@ export function TransactionList() {
                 <option value="pix">PIX</option>
                 <option value="transferencia">Transferencia</option>
                 <option value="credito">Credito</option>
+                <option value="entrada">Entrada</option>
               </select>
             </label>
             <select

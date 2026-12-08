@@ -76,6 +76,24 @@ describe('categorizeTransaction', () => {
     expect(categorizeTransaction('Credito em conta', 100)).not.toBe('credito');
   });
 
+  it('classifies incoming money as entrada', () => {
+    expect(categorizeTransaction('CREDITO SALARIO MENSAL', 6480)).toBe('entrada');
+    expect(categorizeTransaction('Credito em conta', 100)).toBe('entrada');
+    // Sem palavra-chave nenhuma: ainda assim entra, logo é entrada.
+    expect(categorizeTransaction('Reembolso loja XPTO', 42)).toBe('entrada');
+  });
+
+  it('keeps the origin of incoming money when it is pix or transferencia', () => {
+    expect(categorizeTransaction('PIX RECEBIDO DE FULANO', 250)).toBe('pix');
+    expect(categorizeTransaction('TRANSFERENCIA RECEBIDA', 900)).toBe('transferencia');
+    expect(categorizeTransaction('TED RECEBIDA CLIENTE', 1200)).toBe('transferencia');
+  });
+
+  it('keeps classifying outgoing money by keyword, never as entrada', () => {
+    expect(categorizeTransaction('Pagamento de boleto', -250)).toBe('debito');
+    expect(categorizeTransaction('Loja XPTO 123', -80)).toBe('debito');
+  });
+
   it('still classifies outgoing card purchases and installments as credito', () => {
     expect(categorizeTransaction('Compra cartao loja', -50)).toBe('credito');
     expect(categorizeTransaction('Parcela 02/10 loja', -30)).toBe('credito');
@@ -88,6 +106,7 @@ describe('getTypeLabel / getTypeColor', () => {
     expect(getTypeLabel('pix')).toBe('PIX');
     expect(getTypeLabel('transferencia')).toBe('Transferencia');
     expect(getTypeLabel('credito')).toBe('Credito');
+    expect(getTypeLabel('entrada')).toBe('Entrada');
   });
 
   it('returns the expected colors', () => {
@@ -95,6 +114,7 @@ describe('getTypeLabel / getTypeColor', () => {
     expect(getTypeColor('pix')).toBe('#8b5cf6');
     expect(getTypeColor('transferencia')).toBe('#3b82f6');
     expect(getTypeColor('credito')).toBe('#f59e0b');
+    expect(getTypeColor('entrada')).toBe('#10b981');
   });
 });
 

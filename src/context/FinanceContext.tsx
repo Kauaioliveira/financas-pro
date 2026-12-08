@@ -523,7 +523,9 @@ export function FinanceProvider({
               ? 'PIX'
               : transaction.type === 'transferencia'
                 ? 'Transferencia'
-                : 'Credito',
+                : transaction.type === 'entrada'
+                  ? 'Entrada'
+                  : 'Credito',
       }));
       return createExpenseBreakdown(entries);
     },
