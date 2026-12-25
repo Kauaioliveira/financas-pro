@@ -55,6 +55,10 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 - Um reset de CSS fora de `@layer` zerava todo padding e margin do Tailwind no app inteiro.
 - Em telas baixas, a navegação do menu lateral rola em vez de se sobrepor ao topo e ao rodapé do menu.
 
+### Segurança
+
+- O leitor de PDF (`pdfjs-dist`) foi atualizado para a versão 6, que corrige a execução de JavaScript ao abrir um PDF malicioso ([GHSA-hq66-cqwq-w95j](https://github.com/advisories/GHSA-hq66-cqwq-w95j)). Também foram atualizados `papaparse`, `zod` e `es-toolkit`, que tinham alertas de severidade alta.
+
 ### Atenção ao atualizar
 
 - **O backup mudou de formato.** A exportação não pede mais uma senha: o arquivo novo abre com **o kit de recuperação ou com a senha que a conta tinha no dia da exportação**. Ao restaurar, o app pergunta qual das duas você vai usar. **Backups v1 antigos continuam válidos** e continuam abrindo com a senha de backup que você escolheu na época.
