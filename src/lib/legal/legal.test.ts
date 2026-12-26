@@ -55,6 +55,16 @@ describe('privacy policy', () => {
     expect(content).toContain(CONTACT_EMAIL);
   });
 
+  it.each([
+    ['que o recurso de IA vem desligado', /vem desligado/i],
+    ['que é uma exceção à promessa', /exceção à promessa de que o servidor não vê/i],
+    ['que sai em texto aberto para a Anthropic', /texto aberto[\s\S]*Anthropic/i],
+    ['o prazo de retenção e as exceções', /até 30 dias por padrão[\s\S]*violação das regras de uso ou exigência legal/i],
+    ['que não treina sem permissão', /não usa esse conteúdo para treinar modelos sem permissão/i],
+  ])('says %s', (_name, pattern) => {
+    expect(content).toMatch(pattern);
+  });
+
   it('does not promise a delete button the app does not have', () => {
     expect(content).toMatch(/Ainda não existe um botão de "apagar minha conta"/);
   });

@@ -15,7 +15,7 @@ import type { LegalRoute } from './routes';
 export type { LegalRoute };
 
 /** Version recorded with the account when someone accepts. Bump it when the text changes. */
-export const LEGAL_VERSION = '2026-09-15';
+export const LEGAL_VERSION = '2026-12-25';
 
 export const PLACEHOLDER_MARK = 'o dono precisa preencher';
 
@@ -62,6 +62,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Opiniões enviadas em "Dar opinião": o texto que você escrever, o nome da tela em que você estava e a versão do app.',
         'Registros técnicos dos provedores: data, hora e endereço IP dos acessos ficam nos registros do Supabase e da Cloudflare, pelo prazo deles.',
         'O app não pede CPF, telefone nem endereço, e não se conecta ao seu banco.',
+        'Só se você ligar a categorização com IA: o texto das descrições que você marcar para envio (veja "Categorização com IA").',
       ],
     },
     {
@@ -69,6 +70,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: [
         'Os dados da conta servem para você entrar, manter seus dados sincronizados entre aparelhos e receber e-mails sobre a própria conta. As opiniões servem para corrigir defeitos e decidir o que melhorar.',
         'A base legal é a execução do contrato de uso do beta, que você aceita no cadastro (art. 7º, V, da LGPD), e o seu consentimento específico para a transferência internacional (art. 33, VIII).',
+        'A categorização com IA tem um consentimento à parte, que você dá ao ligá-la e retira ao desligá-la.',
       ],
     },
     {
@@ -77,9 +79,24 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Supabase (login e banco de dados): o banco fica na região de São Paulo; a empresa é sediada nos Estados Unidos e sua equipe pode acessar a infraestrutura de fora do Brasil.',
         'Cloudflare (entrega do site): rede distribuída por vários países.',
         'Google (Gmail): envia os e-mails de confirmação de cadastro e de redefinição de senha.',
+        'Anthropic (só com a categorização com IA ligada): empresa sediada nos Estados Unidos; recebe as descrições que você marcar.',
       ],
       paragraphs: [
-        'Por causa disso, os dados da sua conta podem ser tratados fora do Brasil. É por isso que o cadastro pede uma caixa de consentimento só para esse ponto. O conteúdo financeiro continua cifrado onde quer que esteja: sair do país não o torna legível.',
+        'Por causa disso, os dados da sua conta podem ser tratados fora do Brasil. É por isso que o cadastro pede uma caixa de consentimento só para esse ponto. O conteúdo financeiro continua cifrado onde quer que esteja: sair do país não o torna legível. A exceção são as descrições que você enviar para a categorização com IA.',
+      ],
+    },
+    {
+      title: 'Categorização com IA (opcional)',
+      paragraphs: [
+        'Este recurso vem desligado, só existe no modo nuvem e só funciona depois que você o liga e aceita o envio. Ele é uma exceção à promessa de que o servidor não vê os seus dados.',
+      ],
+      items: [
+        'O que sai: só o texto das descrições que você marcar, entre os lançamentos que ficaram em "Outros", e os nomes das suas categorias. Os campos de valor, data, saldo, conta, banco e o seu e-mail não vão junto. Você vê o texto exato antes de enviar.',
+        'Antes do envio, o app troca CPF, CNPJ, e-mail, telefone e números longos por marcações. A troca é automática e pode falhar, e nomes de pessoas não são trocados. Por isso PIX e transferências vêm desmarcados.',
+        'Por onde passa: as descrições saem do seu aparelho em texto aberto (sem a cifra do cofre, por conexão HTTPS), passam por uma função do app na Cloudflare, que confere a sua sessão, e seguem para a API da Anthropic. O código do app não grava nem registra as descrições.',
+        'A Anthropic retém o que recebe pela API por até 30 dias por padrão, ou por mais tempo em exceções como violação das regras de uso ou exigência legal, e não usa esse conteúdo para treinar modelos sem permissão.',
+        'As sugestões só mudam os seus dados depois que você revisa e confirma.',
+        'Para desligar: aba Regras, botão "Desligar". O que já foi enviado segue o prazo acima.',
       ],
     },
     {
@@ -87,7 +104,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       items: [
         'A sua senha: ela não sai do seu aparelho. O servidor recebe um segredo derivado dela, que não abre os seus dados.',
         'O seu kit de recuperação: as 12 palavras nunca são enviadas.',
-        'O conteúdo do cofre: nem o responsável pelo app nem o Supabase conseguem ler suas transações.',
+        'O conteúdo do cofre: nem o responsável pelo app nem o Supabase conseguem ler suas transações. A única exceção são as descrições que você escolher enviar para a categorização com IA.',
       ],
       paragraphs: [
         'A outra face disso: se você perder a senha e o kit ao mesmo tempo, ninguém consegue recuperar seus dados. Guarde o kit em papel.',
@@ -170,6 +187,14 @@ export const BETA_TERMS: LegalDocument = {
         'Escolher uma senha forte, usada só aqui.',
         'Exportar backups em Configurações de tempos em tempos.',
         'Não compartilhar a sua conta com outras pessoas.',
+      ],
+    },
+    {
+      title: 'Categorização com IA',
+      items: [
+        'É opcional e vem desligada. Ligada, envia para a Anthropic as descrições que você marcar, como explica a política de privacidade.',
+        'As sugestões podem errar. Confira antes de aplicar.',
+        'Não marque descrições com dados de outras pessoas que você não tem autorização para compartilhar.',
       ],
     },
     {

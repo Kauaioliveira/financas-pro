@@ -30,6 +30,9 @@ playwright-report
 *.sw?
 
 # Local secrets and env files (never publish)
+.dev.vars
+.dev.vars.*
+.wrangler
 .env
 .env.*
 !.env.example

@@ -168,6 +168,16 @@ describe('service worker — o que nunca pode ir para o cache', () => {
     }
   });
 
+  it('deixa as funções do app (/api/) fora do cache, mesmo abertas como página', async () => {
+    const worker = loadWorker();
+    await install(worker);
+    const url = `${ORIGIN}/api/categorize`;
+    expect(await handleFetch(worker, request(url))).toBeNull();
+    expect(await handleFetch(worker, request(url, { method: 'POST' }))).toBeNull();
+    // Sem a regra, a navegação guardaria a resposta no lugar da casca do app.
+    expect(await handleFetch(worker, request(url, { mode: 'navigate' }))).toBeNull();
+  });
+
   it('ignora envios (POST, PUT, DELETE) da própria origem', async () => {
     const worker = loadWorker();
     await install(worker);

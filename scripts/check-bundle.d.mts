@@ -1,5 +1,5 @@
 export interface SecretFinding {
-  kind: 'sb_secret' | 'service_role JWT';
+  kind: 'sb_secret' | 'service_role JWT' | 'Anthropic';
   /** First characters only; the full key is never printed. */
   sample: string;
 }

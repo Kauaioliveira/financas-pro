@@ -98,6 +98,24 @@ export function getTypeColor(type: TransactionType): string {
   return colors[type];
 }
 
+/** Categorias que as regras automáticas abaixo conhecem (sem "Outros"). */
+export const BUILT_IN_CATEGORIES = [
+  'Alimentação',
+  'Mercado',
+  'Transporte',
+  'Saúde',
+  'Moradia',
+  'Conta de Luz',
+  'Conta de Água',
+  'Internet',
+  'Telefone',
+  'Entretenimento',
+  'Investimentos',
+  'Salário',
+  'Entrada',
+  'Pagamento de Fatura',
+];
+
 function applyDynamicRules(lower: string, rules: CategoryRule[]): string | null {
   for (const rule of rules) {
     if (!rule.enabled) continue;
@@ -106,6 +124,18 @@ function applyDynamicRules(lower: string, rules: CategoryRule[]): string | null 
     if (lower.includes(match)) return rule.category;
   }
   return null;
+}
+
+/**
+ * Categoria ao reaplicar as regras. O que a pessoa confirmou sem regra que o repita
+ * (descrição genérica demais) não volta para "Outros"; uma regra que case ainda vence.
+ */
+export function reapplyCategory(
+  item: { description: string; category: string; categoryConfirmed?: boolean },
+  rules: CategoryRule[]
+): string {
+  const category = guessCategory(item.description, rules);
+  return category === 'Outros' && item.categoryConfirmed ? item.category : category;
 }
 
 export function guessCategory(description: string, rules?: CategoryRule[]): string {

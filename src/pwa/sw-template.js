@@ -7,7 +7,7 @@
  *
  * REGRA QUE NÃO PODE SER QUEBRADA: nada do usuário entra em cache. O worker só responde
  * requisições GET da própria origem que sejam arquivos do build. Qualquer chamada ao
- * Supabase (/auth/v1, /rest/v1, ...) passa direto para a rede, sem cache e sem fallback:
+ * Supabase (/auth/v1, /rest/v1, ...) ou às funções do app (/api/) passa direto para a rede, sem cache e sem fallback:
  * o cofre cifrado e as respostas de login nunca são gravados. src/pwa/serviceWorker.test.ts
  * carrega este arquivo e falha se isso mudar.
  */
@@ -22,11 +22,11 @@ const CACHE_NAME = `financaspro-${CONFIG.version}`;
 const SHELL = '/index.html';
 
 /**
- * Caminhos da própria origem que nunca podem ser lidos nem gravados no cache. Hoje o
- * Supabase fica em outro domínio (e já cai na regra de origem), mas um proxy reverso na
- * frente dele colocaria o cofre e o login aqui.
+ * Caminhos da própria origem que nunca podem ser lidos nem gravados no cache: as funções
+ * do app (/api/) e as rotas do Supabase. Hoje o Supabase fica em outro domínio (e já cai
+ * na regra de origem), mas um proxy reverso na frente dele colocaria o cofre e o login aqui.
  */
-const NEVER_CACHE = [/^\/auth\/v1\//, /^\/rest\/v1\//, /^\/storage\/v1\//, /^\/functions\/v1\//, /^\/realtime\/v1\//];
+const NEVER_CACHE = [/^\/api\//, /^\/auth\/v1\//, /^\/rest\/v1\//, /^\/storage\/v1\//, /^\/functions\/v1\//, /^\/realtime\/v1\//];
 
 /** Arquivo do build: está no precache ou é um asset com hash no nome. */
 function isBuildFile(pathname) {
