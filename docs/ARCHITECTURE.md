@@ -217,6 +217,25 @@ O cofre inteiro é um único blob: `gzip(JSON)` cifrado com a `dataKey`, guardad
 
 Estados possíveis: `synced`, `syncing`, `pending`, `offline`, `conflict`, `blocked`, `error`. O `SyncBadge` mostra "Sincronizado", "Sincronizando..." ou "Sem sincronizar" e vira botão quando há ação a tomar.
 
+## Categorização com IA (modo nuvem, opcional)
+
+```
+app: itens em "Outros" -> máscara -> a pessoa marca -> POST /api/categorize (token do Supabase)
+função: valida o token e o aceite -> valida limites -> Anthropic -> confere a resposta
+app: confere de novo -> a pessoa revisa -> categorias, regras e (se marcado) tipo no cofre
+```
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `functions/api/categorize.ts` | Pages Function: autenticação, consentimento, limites, chamada com saída estruturada. Todo arquivo de `functions/` vira rota, então os testes dela ficam em `src/lib/ai/` |
+| `src/lib/ai/contract.ts` | Limites e formato do pedido e da resposta, usados pelos dois lados |
+| `src/lib/ai/mask.ts` | Mascaramento de documentos, contatos e números longos (o servidor repete) |
+| `src/lib/ai/review.ts` | O que pode ser enviado, texto da regra e o que muda ao confirmar |
+| `src/lib/ai/client.ts` | Chamada do navegador e mensagens de erro |
+| `src/components/cloud/AiCategorize.tsx` | Painel na aba **Regras**; fica fora do build local |
+
+O aceite fica em `user_metadata` (`ai_consent_version`, `ai_consent_at`); a função o lê do Supabase a cada pedido e exige a `LEGAL_VERSION` atual. Só a troca de tipo marcada pela pessoa grava `typeConfirmed` no lançamento, e **Aplicar** respeita. `categoryConfirmed` faz o mesmo para a categoria que ficou sem regra.
+
 ## Banco de dados (`supabase/migrations/0001_init.sql`)
 
 | Tabela | Para quê | Acesso |

@@ -134,6 +134,25 @@ describe('supabaseBackend auth calls', () => {
     });
   });
 
+  it('reads the access token and the AI switch from the session, and writes the switch to user_metadata', async () => {
+    const session = { access_token: 'tok', user: { user_metadata: { ai_consent_version: '2026-12-25' } } };
+    const updateUser = vi.fn(async () => ({ data: {}, error: null }));
+    const on = createSupabaseBackend(fakeClient({ auth: { getSession: async () => ({ data: { session }, error: null }), updateUser } }).client);
+    expect(await on.getAccessToken()).toBe('tok');
+    expect(await on.getAiConsentVersion()).toBe('2026-12-25');
+
+    await on.setAiConsent({ version: '2026-12-25', acceptedAt: '2026-12-25T10:00:00.000Z' });
+    await on.setAiConsent(null);
+    expect(updateUser.mock.calls).toEqual([
+      [{ data: { ai_consent_version: '2026-12-25', ai_consent_at: '2026-12-25T10:00:00.000Z' } }],
+      [{ data: { ai_consent_version: null, ai_consent_at: null } }],
+    ]);
+
+    const signedOut = createSupabaseBackend(fakeClient().client);
+    expect(await signedOut.getAccessToken()).toBeNull();
+    expect(await signedOut.getAiConsentVersion()).toBeNull();
+  });
+
   it('shows the allowlist hook message on sign-up', async () => {
     const signUp = async () => ({
       data: { user: null, session: null },

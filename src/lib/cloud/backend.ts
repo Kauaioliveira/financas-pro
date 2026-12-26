@@ -73,6 +73,16 @@ export interface ConsentRecord {
   internationalTransferAcceptedAt: string;
 }
 
+/**
+ * The separate acceptance that turns the AI categorization on, also in the user metadata.
+ * The server function reads it too: it is the person's own switch, not an access rule.
+ */
+export interface AiConsentRecord {
+  /** Version of the documents that were on screen. */
+  version: string;
+  acceptedAt: string;
+}
+
 export interface CloudUser {
   id: string;
   email: string;
@@ -108,6 +118,12 @@ export interface CloudBackend {
   updateAuthSecret(authSecret: string): Promise<void>;
   requestPasswordReset(email: string, redirectTo: string): Promise<void>;
   onAuthEvent(listener: (event: CloudAuthEvent) => void): () => void;
+  /** Token of the login session, for our own server function. Null without a session. */
+  getAccessToken(): Promise<string | null>;
+  /** Version accepted to turn the AI on, or null when it is off. */
+  getAiConsentVersion(): Promise<string | null>;
+  /** null turns it off. */
+  setAiConsent(record: AiConsentRecord | null): Promise<void>;
 
   fetchVaultMeta(): Promise<VaultMeta | null>;
   fetchVault(): Promise<VaultRow | null>;

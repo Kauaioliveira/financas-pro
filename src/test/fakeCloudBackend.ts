@@ -1,6 +1,7 @@
 import { CloudError } from '../lib/cloud/errors';
 import type { Feedback } from '../lib/cloud/feedback';
 import type {
+  AiConsentRecord,
   ConsentRecord,
   CloudAuthEvent,
   CloudBackend,
@@ -21,6 +22,7 @@ interface FakeUser {
   confirmed: boolean;
   /** What user_metadata would hold: the record of the accepted documents. */
   consent: ConsentRecord | null;
+  aiConsent?: AiConsentRecord | null;
 }
 
 /**
@@ -181,6 +183,21 @@ export class FakeDevice implements CloudBackend {
   async requestPasswordReset(email: string) {
     this.net('requestPasswordReset');
     this.server.resetRequests.push(email);
+  }
+
+  async getAccessToken() {
+    const user = this.sessionEmail ? this.server.users.get(this.sessionEmail) : undefined;
+    return user ? `token-${user.id}` : null;
+  }
+
+  async getAiConsentVersion() {
+    const user = this.sessionEmail ? this.server.users.get(this.sessionEmail) : undefined;
+    return user?.aiConsent?.version ?? null;
+  }
+
+  async setAiConsent(record: AiConsentRecord | null) {
+    this.net('setAiConsent');
+    this.me().aiConsent = record;
   }
 
   onAuthEvent(listener: (event: CloudAuthEvent) => void) {

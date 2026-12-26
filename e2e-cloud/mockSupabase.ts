@@ -215,6 +215,8 @@ export class MockSupabase {
       const user = this.userFromAuth(route);
       if (!user) return authError(401, 'bad_jwt', 'invalid JWT');
       if (method === 'PUT' && body.password) user.password = body.password;
+      // updateUser({ data }) merges into user_metadata.
+      if (method === 'PUT' && body.data) user.metadata = { ...user.metadata, ...(body.data as Record<string, unknown>) };
       return json(200, this.userJson(user));
     }
 

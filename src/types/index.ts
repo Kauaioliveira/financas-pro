@@ -14,6 +14,10 @@ export interface Transaction {
   type: TransactionType;
   category: string;
   bank: string;
+  /** The person chose the type (AI review): "Aplicar" in the rules does not recalculate it. */
+  typeConfirmed?: boolean;
+  /** Confirmed category that no rule reproduces: "Aplicar" does not send it back to "Outros". */
+  categoryConfirmed?: boolean;
 }
 
 export interface CardAccount {
@@ -43,6 +47,8 @@ export interface CardPurchase {
   status: CardPurchaseStatus;
   sourceFormat: CardImportFormat;
   sourceName: string;
+  /** Same as in Transaction. */
+  categoryConfirmed?: boolean;
 }
 
 export interface CardInvoice {

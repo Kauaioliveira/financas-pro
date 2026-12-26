@@ -7,7 +7,9 @@ push na `main`. Faça depois de `docs/deploy/supabase.md` (seções 1 a 7).
 `https://financas-pro-8hq.pages.dev` (o sufixo `-8hq` é gerado pela Cloudflare; no seu projeto ele
 será outro).
 
-Custo: R$ 0. Nada aqui usa código de servidor: a Cloudflare serve a pasta `dist` do build.
+Custo: R$ 0 para publicar. A Cloudflare serve a pasta `dist` do build; o único código de servidor é a
+função opcional da [categorização com IA](#categorização-com-ia-opcional), que usa uma API **paga** da
+Anthropic.
 
 ## O que já está no repositório
 
@@ -16,7 +18,8 @@ Custo: R$ 0. Nada aqui usa código de servidor: a Cloudflare serve a pasta `dist
 | `public/_headers` | Cabeçalhos de segurança, incluindo `frame-ancestors 'none'` e HSTS. **Funciona no Pages** (conferido no site publicado) |
 | `index.html` | CSP completo; o `connect-src` recebe a URL do Supabase no build |
 | `scripts/check-bundle.mjs` | Roda no fim de `npm run build`: falha se houver chave `sb_secret_` ou `service_role` |
-| `.env.example` | Lista das variáveis, todas públicas |
+| `.env.example` | Lista das variáveis de build, todas públicas |
+| `functions/api/categorize.ts` | Pages Function `POST /api/categorize` (categorização com IA). O Pages a publica sozinho junto com o site |
 | `wrangler.jsonc` | **Não é usado no Pages.** Fica no repositório para quem quiser migrar para Workers (veja o fim deste guia) |
 
 ## Passo a passo
@@ -74,6 +77,83 @@ curl -sS https://financas-pro-8hq.pages.dev/ | grep -o "connect-src[^;]*;"
 `docs/deploy/supabase.md`). Resolva isso antes de convidar alguém para o beta: os e-mails de
 confirmação e de redefinição de senha dependem dele.
 
+## Categorização com IA (opcional)
+
+Só existe no modo nuvem e vem desligada para cada conta. A função confere o token do Supabase e o
+aceite da conta **antes** de qualquer chamada paga.
+
+### O que configurar
+
+1. **Antes de tudo**, preencha `CONTROLLER_NAME` e `CONTACT_EMAIL` em `src/lib/legal/documents.ts` e
+   leia a seção **Categorização com IA** da política de privacidade. O texto promete o que o app e a
+   API fazem hoje: se você mudar o fluxo ou o fornecedor, mude o texto e `LEGAL_VERSION`.
+2. Crie uma chave em [platform.claude.com](https://platform.claude.com) com faturamento ativo e
+   **defina um limite de gasto** na conta.
+3. No projeto do Pages, em **Settings → Variables and secrets**, ambiente de produção:
+
+   | Variável | Tipo | Valor |
+   |---|---|---|
+   | `ANTHROPIC_API_KEY` | **Secret** (cifrada) | a chave. Obrigatória |
+   | `ANTHROPIC_MODEL` | texto | opcional. Sem ela, `claude-haiku-5-5`. Dá para trocar (ex.: `claude-opus-5-6`, mais caro) sem mudar código |
+   | `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` | texto | as mesmas do build; a função as lê também em execução |
+
+   **Nunca** crie `VITE_ANTHROPIC_API_KEY`: tudo com `VITE_` vai para o navegador. A guarda de bundle
+   falha o build se uma chave `sk-ant-` aparecer no site.
+4. Faça um **novo deploy**: variável nova só vale a partir do deploy seguinte.
+
+<!-- VERIFICAR: o nome exato do submenu "Variables and secrets" e o comportamento das variáveis de texto em execução não foram conferidos no painel desta conta. -->
+
+No Supabase não há nada a mudar.
+
+### Como conferir
+
+```bash
+# Sem token: 401. Se vier a página do app ou 404, a função não foi publicada.
+curl -sS -i -X POST https://SEU-ENDERECO.pages.dev/api/categorize
+# Outro método: 405.
+curl -sS -i https://SEU-ENDERECO.pages.dev/api/categorize
+```
+
+Depois, no app: aba **Regras → Organizar "Outros" com IA** → aceite → **Ver o que seria enviado**.
+
+| Resposta | Causa provável |
+|---|---|
+| 401 | Sessão expirada ou token de outro projeto Supabase |
+| 403 | A conta não ligou o recurso, ou aceitou uma versão antiga do texto |
+| 503 | Falta `ANTHROPIC_API_KEY` ou as variáveis do Supabase (ou não houve novo deploy) |
+| 429 | Limite de uso da API da Anthropic |
+| 502 | O Supabase ou a Anthropic falharam, a chave é inválida, o modelo não existe ou a resposta veio incompleta |
+
+Os logs da função (painel do deploy → **Functions**) começam com `categorize:` e trazem só o status.
+Descrições, tokens e chaves não são registrados.
+
+### Limites e custo
+
+- Cada pedido aceita até **50 descrições** de até 140 caracteres e 40 categorias (conferido no servidor).
+- **Não há limite de pedidos por usuário.** Quem está na lista do beta e ligou o recurso pode repetir
+  pedidos. A proteção hoje é o limite de gasto na Anthropic. Regras de rate limiting da Cloudflare são
+  configuradas por domínio, então exigem domínio próprio.
+  <!-- VERIFICAR: confirme no painel se há rate limiting disponível para o endereço .pages.dev. -->
+- Ambiente de **preview**: só cadastre a chave ali se quiser que as prévias gastem a API.
+
+### Testar na sua máquina
+
+O `npm run dev` (Vite) não roda funções. Crie `.dev.vars` na raiz (o `.gitignore` já ignora) com
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e `ANTHROPIC_API_KEY`, tenha as duas primeiras também no
+`.env.local` e rode:
+
+```bash
+npm run build
+npx wrangler pages dev dist
+```
+
+Com uma chave verdadeira, cada envio é uma chamada **paga**.
+
+### Para tirar do ar
+
+Apague `ANTHROPIC_API_KEY` e faça um novo deploy: nada mais sai para a Anthropic. O painel continua
+aparecendo no modo nuvem e avisa que o recurso não está configurado.
+
 ## Se um dia você migrar para Workers
 
 O relatório `docs/pesquisa/deploy-e-banco-gratis-2026-09-14.md` (§9) recomendava Workers; a
@@ -85,6 +165,8 @@ já descreve o Worker `financaspro`, a pasta `dist` e o `not_found_handling` de 
 
 Diferenças práticas em relação ao Pages:
 
+- a pasta `functions/` é um recurso do Pages: no Workers, `/api/categorize` precisaria virar um Worker
+  script, e o `wrangler.jsonc` de hoje publica só os arquivos estáticos;
 - no Workers existe um **deploy command** (`npx wrangler deploy`); no Pages, não;
 - no Workers o deploy depende do **wrangler**, que não é dependência do repositório: o `npx` baixa a
   versão mais recente a cada deploy. Se um deploy quebrar sem que o código tenha mudado, suspeite de

@@ -6,7 +6,7 @@ Gerenciador financeiro pessoal com criptografia ponta a ponta. Importa extratos 
 
 **Acesse:** [financas-pro-8hq.pages.dev](https://financas-pro-8hq.pages.dev) — publicado no Cloudflare Pages a cada push na `main`. No celular, dá para instalar como aplicativo ([como instalar](#instalar-no-celular-e-no-computador)).
 
-O app roda **100% no navegador por padrão**: sem conta, sem servidor, sem telemetria. Existe um **modo nuvem opcional** (Supabase + Cloudflare) que liga conta por e-mail e sincronização entre aparelhos — e que só entra no aplicativo se quem publica configurar duas variáveis de ambiente.
+O app roda **100% no navegador por padrão**: sem conta, sem servidor, sem telemetria. Existe um **modo nuvem opcional** (Supabase + Cloudflare) que liga conta por e-mail e sincronização entre aparelhos — e que só entra no aplicativo se quem publica configurar duas variáveis de ambiente. No modo nuvem há ainda a **categorização com IA**, desligada por padrão.
 
 ## Screenshots
 
@@ -30,7 +30,7 @@ As imagens saem do app de verdade, com dados de exemplo inventados: `npm run scr
 
 ## Por que é diferente
 
-- **Privacidade real**: criptografia E2E no cliente. Nenhum servidor vê seus dados, e não há telemetria nem analytics. A chave que abre os dados só existe em memória enquanto você está logado — inclusive no modo nuvem, onde o servidor guarda apenas texto cifrado.
+- **Privacidade real**: criptografia E2E no cliente. Nenhum servidor vê seus dados, e não há telemetria nem analytics. A chave que abre os dados só existe em memória enquanto você está logado — inclusive no modo nuvem, onde o servidor guarda apenas texto cifrado. A única exceção é a categorização com IA, se você a ligar: as descrições que você marcar saem em texto aberto para a Anthropic.
 - **Local por padrão**: sem as variáveis do Supabase, o build não contém nenhuma linha de código de nuvem (uma verificação no fim do build confere isso).
 - **Kit de recuperação renovável**: 12 palavras com id curto e folha imprimível. Gerar um kit novo gira a chave dos dados e invalida o anterior de verdade.
 - **Backup cifrado**: exporta `.financas.enc` que abre com o kit **ou** com a senha da conta da época. Não existe senha separada de backup.
@@ -48,6 +48,7 @@ As imagens saem do app de verdade, com dados de exemplo inventados: `npm run scr
 | Criptografia | Web Crypto API (PBKDF2-SHA256, AES-256-GCM, HKDF) |
 | Validação | Zod |
 | Nuvem (opcional) | Supabase (Auth + Postgres), Cloudflare Pages com arquivos estáticos |
+| IA (opcional, só na nuvem) | Uma Pages Function e a API da Anthropic (`claude-haiku-5-5` por padrão) |
 
 ## Rodando localmente
 
@@ -101,6 +102,8 @@ Todas são **públicas**: vão para o JavaScript do navegador. Modelo completo e
 | `VITE_FORCE_LOCAL` | não | `true` força o modo local mesmo com as duas acima preenchidas. |
 | `VITE_APP_MODE` | não | Chave antiga mantida por compatibilidade: `local` força o modo local. |
 
+A categorização com IA usa variáveis **do servidor** (`ANTHROPIC_API_KEY`, secreta, e `ANTHROPIC_MODEL`, opcional), que não entram no build: veja [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md#categorização-com-ia-opcional).
+
 O build **falha** se `VITE_SUPABASE_ANON_KEY` contiver uma chave secreta (`sb_secret_...` ou um JWT `service_role`), e a guarda de bundle recusa um `dist` que contenha uma delas.
 
 Publicar: [`docs/deploy/supabase.md`](docs/deploy/supabase.md) (banco, autenticação, e-mail) e [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md) (site).
@@ -132,6 +135,7 @@ Publicar: [`docs/deploy/supabase.md`](docs/deploy/supabase.md) (banco, autentica
 - **Conflito nunca é resolvido sozinho**: quando dois aparelhos editam a mesma versão, o app pergunta qual manter.
 - **Esqueci a senha** por e-mail e **Abrir dados com o kit** para devolver os dados depois da redefinição.
 - **Beta fechado**: só e-mails cadastrados na tabela `beta_allowlist` conseguem criar conta.
+- **Categorização com IA** (aba **Regras**, desligada por padrão): sugere categoria para o que ficou em **Outros**. Antes de enviar, mostra o texto exato, com CPF, CNPJ, e-mail, telefone e números longos mascarados; PIX e transferências vêm desmarcados. Nada muda sem você revisar, e cada categoria confirmada vira uma regra.
 
 ## Instalar no celular e no computador
 
@@ -237,7 +241,7 @@ Senha --------+--> PBKDF2-SHA256 (600k iterações) --> master
 ## O que o app não faz
 
 - Não é open banking: não conecta diretamente ao seu banco.
-- **No modo local, não envia nada a servidor nenhum.** No modo nuvem, envia apenas texto cifrado que o servidor não consegue abrir.
+- **No modo local, não envia nada a servidor nenhum.** No modo nuvem, envia apenas texto cifrado que o servidor não consegue abrir, a menos que você ligue a categorização com IA (as descrições marcadas vão em texto aberto para a Anthropic, que as retém por até 30 dias por padrão).
 - Não recupera dados automaticamente por e-mail: o e-mail devolve só o acesso à conta.
 - Não resolve sozinho toda edição simultânea: o app junta as alterações dos dois aparelhos por registro, mas quando os dois mudaram o mesmo registro fica o deste aparelho, e quando a fusão não é possível você escolhe qual versão fica.
 - Não permite trocar o e-mail de uma conta.

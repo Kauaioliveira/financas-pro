@@ -14,6 +14,7 @@ import type {
   Transaction,
 } from '../types';
 import type { ImportMergeResult } from '../utils/importMerge';
+import type { ReviewResult, ReviewRow } from '../lib/ai/review';
 
 export interface FinanceContextType {
   transactions: Transaction[];
@@ -36,6 +37,8 @@ export interface FinanceContextType {
   markInvoicePaid: (invoiceId: string, paid: boolean) => void;
   replaceTransactions: (transactions: Transaction[]) => void;
   reapplyCategories: () => void;
+  /** Aplica o que foi marcado na revisão das sugestões da IA (categorias, regras e tipos). */
+  applyCategoryReview: (rows: ReviewRow[]) => Pick<ReviewResult, 'categorized' | 'retyped' | 'rulesSaved'>;
   clearAll: () => void;
   exportFinanceBackup: () => string;
   importFinanceBackup: (jsonString: string) => void;

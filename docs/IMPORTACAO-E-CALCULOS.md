@@ -119,9 +119,28 @@ Não dá para editar o tipo ou a categoria de um lançamento na aba **Transaçõ
 3. Clique em **Salvar**. Você deve ver "Regras salvas no cofre."
 4. Clique em **Aplicar**. O app recalcula a categoria de todos os lançamentos e compras já importados, e o **tipo** dos lançamentos de extrato. Você deve ver "Regras salvas e aplicadas nas transações existentes."
 
+As regras salvas também valem **na importação**, para o que o app deixaria em **Outros**. Os demais lançamentos continuam com a categoria automática até você clicar em **Aplicar**.
+
 Clique em **Salvar** antes de **Aplicar**. Hoje, **Aplicar** usa as regras que já estavam salvas antes do clique. Uma regra nova ou editada só vale no clique seguinte.
 
 > **Dados importados antes desta versão.** Versões anteriores marcavam como Crédito lançamentos de débito, boletos com data na descrição e algumas entradas, que por isso sumiam dos totais. Reimportar o mesmo arquivo não corrige, porque as linhas são reconhecidas como repetidas. Para recalcular os tipos, clique em **Aplicar** na aba **Regras**. O botão fica desativado enquanto não houver pelo menos uma regra. Se você não tem nenhuma, clique em **Regras prontas** (elas já são salvas) e depois em **Aplicar**.
+
+---
+
+### Organizar "Outros" com IA (só no modo nuvem)
+
+Na aba **Regras**, o painel **Organizar "Outros" com IA** vem desligado. Depois de ligado:
+
+1. **Ver o que seria enviado** mostra o texto exato de cada descrição. PIX e transferências vêm desmarcados.
+2. **Enviar** pede as sugestões (até 50 descrições por vez). A IA pode errar.
+3. Revise e clique em **Aplicar o que está marcado**. Cada categoria aplicada vira uma regra, quando a descrição tem um trecho que identifica o lugar.
+
+A IA também pode sugerir trocar **Débito** por **Crédito**, ou o contrário. A caixa vem desmarcada porque muda os números:
+
+- como **Crédito**, o lançamento sai dos gastos do extrato. Ele só conta pelo total da fatura, no mês do vencimento. A troca **não** cria a compra na fatura: sem importar a fatura, o valor some dos totais;
+- como **Débito**, passa a contar na data do lançamento. Se a mesma compra está numa fatura importada, conta duas vezes.
+
+O tipo que você escolheu não é recalculado pelo botão **Aplicar**.
 
 ---
 
@@ -277,6 +296,7 @@ O leitor de fatura procura colunas (CSV) ou linhas (PDF) com data, descrição e
 | Gastos do extrato no mês | `src/context/FinanceContext.tsx` | `getMonthExpenseTransactions` |
 | Entradas, saídas, faturas e total de gastos | `src/context/FinanceContext.tsx` | `getMonthSummary` |
 | Tipo do lançamento e pagamento de fatura | `src/utils/categorize.ts` | `categorizeTransaction`, `isInvoicePaymentTransaction` |
+| Sugestões da IA: o que sai e o que muda ao confirmar | `src/lib/ai/mask.ts`, `src/lib/ai/review.ts` | `prepareDescription`, `buildCandidates`, `applyReview` |
 | Repetidos | `src/utils/importMerge.ts` | `transactionKey`, `cardPurchaseKey`, `mergeImported` |
 | Leitura de fatura (CSV/PDF) e linhas descartadas | `src/utils/parser.ts` | `parseGenericCardCSV`, `parseGenericCardPdf`, `shouldIgnoreCardRow` |
 | Leitura de extrato | `src/utils/parser.ts` | `parseBankStatementFile`, `parseCSV`, `parseOFX` |
