@@ -65,7 +65,7 @@ Quando você escolhe um mês no Dashboard ou na aba **Cartão de Crédito**, o c
 1. a fatura da compra vence **depois** do mês escolhido;
 2. essa fatura **não** está marcada como paga.
 
-Essas compras não entram em **Faturas no mes** nem no total de gastos do mês escolhido. Elas passam a contar no mês em que a fatura vencer.
+Essas compras não entram em **Faturas no mês** nem no total de gastos do mês escolhido. Elas passam a contar no mês em que a fatura vencer.
 
 Na prática, se você olha o mês atual, **Compras abertas** mostra o ciclo em andamento. Também inclui uma fatura que já fechou mas só vence no mês seguinte.
 
@@ -100,9 +100,9 @@ Lançamentos de entrada (valor positivo) nunca viram Crédito. Por isso `CREDITO
 | Número | O que soma |
 |---|---|
 | **Entradas** | Lançamentos do mês com valor positivo (exceto os do tipo Crédito, que só existem em dados importados antes desta versão) |
-| **Saidas em conta** | Lançamentos do mês com valor negativo, tipo Débito, PIX ou Transferência, exceto pagamento de fatura |
-| **Faturas no mes** | Total das faturas de cartão que vencem no mês |
-| Gastos do mês (gráfico **Entradas vs gastos** e comparação com o mês anterior) | **Saidas em conta** + **Faturas no mes** |
+| **Saídas em conta** | Lançamentos do mês com valor negativo, tipo Débito, PIX ou Transferência, exceto pagamento de fatura |
+| **Faturas no mês** | Total das faturas de cartão que vencem no mês |
+| Gastos do mês (gráfico **Entradas vs gastos** e comparação com o mês anterior) | **Saídas em conta** + **Faturas no mês** |
 | **Saldo do mes** | **Entradas** − gastos do mês |
 
 ### O que fica fora dos gastos e por quê
@@ -268,7 +268,7 @@ Uma transferência de uma conta sua para outra aparece como gasto (Transferênci
 
 ### A aba Transações soma diferente do Dashboard
 
-O card **Saidas** da aba **Transações** soma todo valor negativo exceto pagamento de fatura, **incluindo** lançamentos do tipo Crédito. Por isso pode mostrar mais do que **Saidas em conta** no Dashboard.
+O card **Saídas** da aba **Transações** soma todo valor negativo exceto pagamento de fatura, **incluindo** lançamentos do tipo Crédito. Por isso pode mostrar mais do que **Saídas em conta** no Dashboard.
 
 ### Bancos suportados
 

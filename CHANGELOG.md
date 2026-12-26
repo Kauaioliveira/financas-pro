@@ -59,6 +59,10 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 - Um reset de CSS fora de `@layer` zerava todo padding e margin do Tailwind no app inteiro.
 - Em telas baixas, a navegação do menu lateral rola em vez de se sobrepor ao topo e ao rodapé do menu.
 
+### Segurança
+
+- O leitor de PDF (`pdfjs-dist`) foi atualizado para a versão 6, que corrige a execução de JavaScript ao abrir um PDF malicioso ([GHSA-hq66-cqwq-w95j](https://github.com/advisories/GHSA-hq66-cqwq-w95j)). Também foram atualizados `papaparse`, `zod` e `es-toolkit`, que tinham alertas de severidade alta.
+
 ### Atenção ao atualizar
 
 - **O backup mudou de formato.** A exportação não pede mais uma senha: o arquivo novo abre com **o kit de recuperação ou com a senha que a conta tinha no dia da exportação**. Ao restaurar, o app pergunta qual das duas você vai usar. **Backups v1 antigos continuam válidos** e continuam abrindo com a senha de backup que você escolheu na época.
@@ -66,6 +70,6 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 - **Contas locais existentes continuam abrindo sem nenhuma migração.** Nada a fazer: o formato do cofre e da conta no navegador não mudou.
 - **O modo nuvem é opcional e não liga sozinho.** Sem `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, nada muda no seu uso: os dados continuam só no seu navegador.
 - **No modo nuvem, o link de "Esqueci a senha" só funciona no navegador em que você o pediu**, e **trocar o e-mail da conta quebra o login** (o salt da senha deriva do e-mail).
-- **Totais podem mudar.** Com a correção da classificação, lançamentos que antes sumiam passam a contar em **Entradas** ou **Saidas em conta**.
+- **Totais podem mudar.** Com a correção da classificação, lançamentos que antes sumiam passam a contar em **Entradas** ou **Saídas em conta**.
 - **Dados já importados mantêm o tipo antigo.** Reimportar o mesmo extrato não corrige, porque as linhas são reconhecidas como repetidas. Para recalcular, abra a aba **Regras** e clique em **Aplicar**. O botão fica desativado quando a lista de regras está vazia; nesse caso, clique antes em **Regras prontas**.
 - Veja as [limitações conhecidas da importação de fatura](docs/IMPORTACAO-E-CALCULOS.md#5-limitações-conhecidas) antes de importar: estornos aumentam o total da fatura, e compras importadas não podem ser excluídas individualmente.
