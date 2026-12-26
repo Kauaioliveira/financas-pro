@@ -66,6 +66,6 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 - **Contas locais existentes continuam abrindo sem nenhuma migração.** Nada a fazer: o formato do cofre e da conta no navegador não mudou.
 - **O modo nuvem é opcional e não liga sozinho.** Sem `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, nada muda no seu uso: os dados continuam só no seu navegador.
 - **No modo nuvem, o link de "Esqueci a senha" só funciona no navegador em que você o pediu**, e **trocar o e-mail da conta quebra o login** (o salt da senha deriva do e-mail).
-- **Totais podem mudar.** Com a correção da classificação, lançamentos que antes sumiam passam a contar em **Entradas** ou **Saidas em conta**.
+- **Totais podem mudar.** Com a correção da classificação, lançamentos que antes sumiam passam a contar em **Entradas** ou **Saídas em conta**.
 - **Dados já importados mantêm o tipo antigo.** Reimportar o mesmo extrato não corrige, porque as linhas são reconhecidas como repetidas. Para recalcular, abra a aba **Regras** e clique em **Aplicar**. O botão fica desativado quando a lista de regras está vazia; nesse caso, clique antes em **Regras prontas**.
 - Veja as [limitações conhecidas da importação de fatura](docs/IMPORTACAO-E-CALCULOS.md#5-limitações-conhecidas) antes de importar: estornos aumentam o total da fatura, e compras importadas não podem ser excluídas individualmente.
