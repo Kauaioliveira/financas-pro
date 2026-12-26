@@ -37,6 +37,13 @@ describe('check-bundle guard', () => {
     expect(findCloudCode('fetch("/api/categorize")')).toEqual(['/api/categorize']);
   });
 
+  it('refuses the name of a Pluggy credential and flags the bank endpoint in a local build', () => {
+    const found = findSecrets('({VITE_PLUGGY_CLIENT_SECRET:"x",PLUGGY_CLIENT_ID:"y"})');
+    expect(found.map((f: { kind: string }) => f.kind)).toEqual(['Pluggy', 'Pluggy']);
+    expect(findSecrets('pluggy PLUGGY_ITEM_IDS')).toEqual([]);
+    expect(findCloudCode('fetch("/api/bank")')).toEqual(['/api/bank']);
+  });
+
   it('ignores the words in code and publishable/anon keys (edge: supabase-js checks prefixes)', () => {
     expect(findSecrets('e.startsWith(`sb_secret_`);/"role"\\s*:\\s*"service_role"/.test(x)')).toEqual([]);
     expect(findSecrets(`"sb_publishable_abc123def456ghi789" "${jwt({ role: 'anon' })}"`)).toEqual([]);

@@ -20,10 +20,10 @@ const MESSAGES: Record<BankClientErrorCode, string> = {
   'method-not-allowed': 'O servidor recusou o pedido. Atualize o app e tente de novo.',
   'not-configured': 'A sincronização com o banco ainda não está configurada neste site.',
   'secret-expired':
-    'A chave da Pluggy venceu (ela vale 180 dias). Gere outra no painel deles e troque PLUGGY_CLIENT_SECRET na Cloudflare.',
+    'O segredo da Pluggy venceu (ele vale 180 dias). Gere outro no painel deles e troque na Cloudflare, como em docs/deploy/cloudflare.md.',
   'credentials-refused':
-    'A Pluggy recusou a chave do site. Confira PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET na Cloudflare.',
-  'not-found': 'A Pluggy não encontrou essa conta ou conexão. Confira PLUGGY_ITEM_IDS na Cloudflare.',
+    'A Pluggy recusou as credenciais do site. Confira as variáveis na Cloudflare, como em docs/deploy/cloudflare.md.',
+  'not-found': 'A Pluggy não encontrou essa conta ou conexão. Confira os ids das conexões na Cloudflare.',
   'rate-limited': 'Muitos pedidos em pouco tempo. Aguarde um minuto e sincronize de novo.',
   unavailable: 'A Pluggy não respondeu agora. Tente de novo em alguns minutos.',
   network: 'Sem conexão. Verifique a internet e tente de novo.',

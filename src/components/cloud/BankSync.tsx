@@ -32,7 +32,7 @@ type Step =
 
 const PROBLEMS = {
   expired:
-    'a autorização venceu ou foi recusada pelo banco. Conecte de novo no site da Pluggy e troque o id em PLUGGY_ITEM_IDS. O que já está aqui não muda.',
+    'a autorização venceu ou foi recusada pelo banco. Conecte de novo no site da Pluggy e troque o id da conexão na Cloudflare. O que já está aqui não muda.',
   'not-updated': 'a Pluggy ainda não atualizou os dados do banco. O que veio pode estar incompleto, e nada será removido.',
 };
 

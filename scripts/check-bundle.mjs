@@ -4,7 +4,8 @@
 //   node scripts/check-bundle.mjs [dir] [--expect-local]
 //
 // Always fails when the output contains a server secret: an Anthropic API key
-// (sk-ant-...) or a Supabase key that bypasses Row Level Security, that is a
+// (sk-ant-...), the name of a Pluggy credential (its values have no prefix to
+// look for, so any mention in the site is a mistake) or a Supabase key that bypasses Row Level Security, that is a
 // secret key value (sb_secret_...) or a legacy JWT whose role is service_role.
 // Mentions of the words in code (supabase-js itself checks key prefixes) are
 // not keys and do not fail.
@@ -17,7 +18,8 @@ const TEXT_FILE = /\.(js|mjs|cjs|html|css|json|map|txt|webmanifest)$/i;
 const SECRET_KEY = /sb_secret_[A-Za-z0-9_-]{16,}/g;
 const ANTHROPIC_KEY = /sk-ant-[A-Za-z0-9_-]{16,}/g;
 const JWT = /eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
-const CLOUD_MARKERS = ['supabase-js', 'rotate_vault_keys', '/api/categorize'];
+const PLUGGY_NAME = /PLUGGY_CLIENT_(?:ID|SECRET)/g;
+const CLOUD_MARKERS = ['supabase-js', 'rotate_vault_keys', '/api/categorize', '/api/bank'];
 
 /** Findings for one file's content: kinds of secrets, each with a masked sample. */
 export function findSecrets(content) {
@@ -27,6 +29,9 @@ export function findSecrets(content) {
   }
   for (const match of content.match(ANTHROPIC_KEY) ?? []) {
     findings.push({ kind: 'Anthropic', sample: `${match.slice(0, 10)}...` });
+  }
+  for (const match of new Set(content.match(PLUGGY_NAME) ?? [])) {
+    findings.push({ kind: 'Pluggy', sample: match });
   }
   for (const match of content.match(JWT) ?? []) {
     try {
@@ -84,6 +89,7 @@ if (isMain) {
     console.error(`check-bundle: ${problems.length} problema(s) em ${dir}:`);
     for (const problem of problems) console.error(`  - ${problem}`);
     console.error('Nunca publique sb_secret_ nem service_role: use a Publishable key em VITE_SUPABASE_ANON_KEY.');
+    console.error('As credenciais da Pluggy vão só nas variáveis do servidor, sem o prefixo VITE_.');
     console.error('A chave da Anthropic vai só no segredo ANTHROPIC_API_KEY do servidor, sem o prefixo VITE_.');
     process.exit(1);
   }
