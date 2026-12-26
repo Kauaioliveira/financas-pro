@@ -78,7 +78,7 @@ export function TransactionList() {
         />
         <SummaryCard
           icon={<TrendingDown className="h-5 w-5 text-rose-200" />}
-          label="Saidas"
+          label="Saídas"
           value={formatCurrency(totalSaidas)}
         />
         <SummaryCard

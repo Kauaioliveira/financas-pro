@@ -1,0 +1,3 @@
+# Fim de linha: no Windows com core.autocrlf=true, um .mjs com "#!" gravado em CRLF não
+# carrega no Vitest (scripts/check-bundle.mjs) e derruba "npm run test".
+*.mjs text eol=lf
