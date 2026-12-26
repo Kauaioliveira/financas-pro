@@ -18,6 +18,13 @@ const CONFIG = __SW_CONFIG__;
 /** Um cache por build: trocar de versão descarta tudo o que era da versão anterior. */
 const CACHE_NAME = `financaspro-${CONFIG.version}`;
 
+/**
+ * Procura só no cache deste build e ignora o Vary da resposta. Com `Vary: Origin`, o pedido
+ * da página não casa com o da instalação e o arquivo guardado é descartado: sem internet, a
+ * tela ficava em branco. O conteúdo destes estáticos não muda conforme quem pede.
+ */
+const MATCH_OPTIONS = { cacheName: CACHE_NAME, ignoreVary: true };
+
 /** Casca da aplicação, servida quando a navegação não alcança a rede. */
 const SHELL = '/index.html';
 
@@ -71,7 +78,7 @@ async function shellFirst(request) {
     }
     return response;
   } catch (error) {
-    const cached = await caches.match(SHELL, { cacheName: CACHE_NAME });
+    const cached = await caches.match(SHELL, MATCH_OPTIONS);
     if (cached) return cached;
     throw error;
   }
@@ -79,7 +86,7 @@ async function shellFirst(request) {
 
 /** Cache primeiro: os arquivos do build têm hash no nome, então nunca ficam velhos. */
 async function buildFileFirst(request) {
-  const cached = await caches.match(request, { cacheName: CACHE_NAME });
+  const cached = await caches.match(request, MATCH_OPTIONS);
   if (cached) return cached;
   const response = await fetch(request);
   if (isStorable(response)) {

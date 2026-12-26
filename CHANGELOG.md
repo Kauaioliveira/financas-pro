@@ -51,6 +51,7 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ### Corrigido
 
+- **Tela em branco ao abrir sem internet** quando o servidor responde os arquivos do app com o cabeçalho `Vary`: o app achava os arquivos guardados, mas os descartava.
 - Lançamentos de débito (ex.: `COMPRA CARTAO DEBITO`), boletos com data na descrição (ex.: `BOLETO 01/08`) e entradas de dinheiro (ex.: `CREDITO SALARIO`) eram classificados como Crédito e ficavam fora de todos os totais.
 - Um reset de CSS fora de `@layer` zerava todo padding e margin do Tailwind no app inteiro.
 - Em telas baixas, a navegação do menu lateral rola em vez de se sobrepor ao topo e ao rodapé do menu.
