@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useFinance } from '../context/useFinance';
 import { useImportDraft } from '../context/useImportDraft';
 import { parseBankStatementFile, formatCurrency, formatDate } from '../utils/parser';
@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import { BANKS } from '../data/banks';
 import { BankPickerModal } from './BankPickerModal';
+
+// Só existe nas versões com nuvem: na versão local, nem o código vai no pacote.
+const BankSync = __FINANCASPRO_CLOUD__ ? lazy(() => import('./cloud/BankSync')) : null;
 
 const LAST_BANK_KEY = 'financaspro_last_bank';
 const FAVORITE_BANKS_KEY = 'financaspro_favorite_banks';
@@ -58,7 +61,7 @@ function describeImportResult({ added, skipped }: ImportMergeResult): string {
   )}.`;
 }
 
-export function ImportStatement() {
+export function ImportStatement({ onOpenRules }: { onOpenRules: () => void }) {
   const { addTransactions } = useFinance();
   const { draft, setDraft } = useImportDraft();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -200,6 +203,12 @@ export function ImportStatement() {
 
   return (
     <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+      {BankSync && (
+        <Suspense fallback={null}>
+          <BankSync onOpenRules={onOpenRules} />
+        </Suspense>
+      )}
+
       {/* Step 1: Bank selection */}
       <div className="dark-surface animate-fade-in mb-4 rounded-[16px] p-4 sm:mb-6 sm:rounded-[24px] sm:p-6">
         <div className="mb-4 flex flex-wrap items-center gap-3 sm:mb-5">

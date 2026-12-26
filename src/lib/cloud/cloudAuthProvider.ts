@@ -893,6 +893,19 @@ export function createCloudAuthProvider({ backend, siteUrl, now = () => new Date
       getAccessToken: () => backend.getAccessToken(),
     },
 
+    bank: {
+      getConsentVersion: () => backend.getBankConsentVersion(),
+      async enable() {
+        requireCurrent();
+        await backend.setBankConsent({ version: LEGAL_VERSION, acceptedAt: now().toISOString() });
+      },
+      async disable() {
+        requireCurrent();
+        await backend.setBankConsent(null);
+      },
+      getAccessToken: () => backend.getAccessToken(),
+    },
+
     subscribeSync(listener) {
       syncListeners.add(listener);
       return () => {
