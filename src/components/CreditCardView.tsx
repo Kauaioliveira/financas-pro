@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../context/useFinance';
 import { useImportDraft } from '../context/useImportDraft';
-import type { CardAccount, ExpenseBreakdown, ExpenseBreakdownItem } from '../types';
+import type { CardAccount, CardPurchase, ExpenseBreakdown, ExpenseBreakdownItem } from '../types';
+import { INVOICE_ADJUSTMENT_CATEGORY } from '../utils/breakdown';
+import { purchaseValue } from '../utils/credit';
+import { defaultMonth } from '../utils/projection';
 import { formatCurrency, formatDate, getMonthLabel } from '../utils/parser';
 import { CardAccountModal } from './CardAccountModal';
 import { CardStatementImport } from './CardStatementImport';
@@ -42,11 +45,12 @@ export function CreditCardView() {
     for (const purchase of cardPurchases) months.add(purchase.paymentMonth);
     return Array.from(months).sort().reverse();
   }, [cardInvoices, cardPurchases]);
-  const [selectedMonthState, setSelectedMonth] = useState(monthOptions[0] || '');
-  const selectedMonth = monthOptions.includes(selectedMonthState) ? selectedMonthState : monthOptions[0] || '';
+  const latestMonth = defaultMonth(monthOptions);
+  const [selectedMonthState, setSelectedMonth] = useState(latestMonth);
+  const selectedMonth = monthOptions.includes(selectedMonthState) ? selectedMonthState : latestMonth;
 
   const totalOpen = useMemo(
-    () => cardPurchases.filter(purchase => purchase.status !== 'paga').reduce((sum, purchase) => sum + purchase.amount, 0),
+    () => cardPurchases.filter(purchase => purchase.status !== 'paga').reduce((sum, purchase) => sum + purchaseValue(purchase), 0),
     [cardPurchases]
   );
   const totalPendingInvoices = useMemo(
@@ -300,6 +304,7 @@ export function CreditCardView() {
                           </p>
                           <p className="mt-2 text-xs text-cyan-100">
                             Fatura de {getMonthLabel(invoice.paymentMonth)}
+                            {invoice.official && ' - total informado pelo banco'}
                           </p>
                         </div>
                         <div className="sm:text-right">
@@ -337,12 +342,26 @@ export function CreditCardView() {
                                   <p className="text-sm font-semibold text-white">{purchase.description}</p>
                                   <p className="mt-1 text-xs text-slate-400">
                                     {formatDate(purchase.date)} - {purchase.category}
+                                    {purchaseMark(purchase)}
                                   </p>
                                 </div>
-                                <p className="text-sm font-semibold text-amber-100">{formatCurrency(purchase.amount)}</p>
+                                <p className="text-sm font-semibold text-amber-100">{formatCurrency(purchaseValue(purchase))}</p>
                               </div>
                             </div>
                           ))}
+                          {invoice.adjustment !== undefined && (
+                            <div className="rounded-2xl border border-white/8 bg-slate-950/35 p-3">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-white">{INVOICE_ADJUSTMENT_CATEGORY}</p>
+                                  <p className="mt-1 text-xs text-slate-400">
+                                    Diferença até o total do banco: encargos, saldo anterior ou compras que não estão aqui.
+                                  </p>
+                                </div>
+                                <p className="text-sm font-semibold text-amber-100">{formatCurrency(invoice.adjustment)}</p>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -383,9 +402,10 @@ export function CreditCardView() {
                       <p className="text-sm font-semibold text-white">{purchase.description}</p>
                       <p className="mt-1 text-xs text-slate-400">
                         {purchase.cardName} - {formatDate(purchase.date)} - cai em {getMonthLabel(purchase.paymentMonth)}
+                        {purchaseMark(purchase)}
                       </p>
                     </div>
-                    <p className="text-sm font-semibold text-amber-100">{formatCurrency(purchase.amount)}</p>
+                    <p className="text-sm font-semibold text-amber-100">{formatCurrency(purchaseValue(purchase))}</p>
                   </div>
                 </div>
               ))
@@ -403,6 +423,11 @@ export function CreditCardView() {
       )}
     </div>
   );
+}
+
+/** Só o que vem da sincronização com o banco tem estas marcas. */
+function purchaseMark(purchase: CardPurchase): string {
+  return `${purchase.refund ? ' - Estorno' : ''}${purchase.provisional ? ' - Provisória' : ''}`;
 }
 
 function emptyBreakdown(): ExpenseBreakdown {

@@ -2,6 +2,9 @@ export type TransactionType = 'debito' | 'pix' | 'transferencia' | 'credito' | '
 
 export type CardImportFormat = 'csv' | 'pdf';
 
+/** De onde a compra veio: um arquivo ou a sincronização com o banco (que não é formato de cartão). */
+export type PurchaseSourceFormat = CardImportFormat | 'bank';
+
 export type ImportSource = 'bank_statement' | 'credit_card_statement';
 
 export type CardPurchaseStatus = 'aberta' | 'fechada' | 'paga';
@@ -14,10 +17,16 @@ export interface Transaction {
   type: TransactionType;
   category: string;
   bank: string;
-  /** The person chose the type (AI review): "Aplicar" in the rules does not recalculate it. */
+  /**
+   * The type does not come from the text: the person chose it (AI review) or the bank says it
+   * is an account movement (bank sync). "Aplicar" in the rules does not recalculate it.
+   */
   typeConfirmed?: boolean;
   /** Confirmed category that no rule reproduces: "Aplicar" does not send it back to "Outros". */
   categoryConfirmed?: boolean;
+  /** Bank sync only: id of the transaction and of its account at the provider. */
+  externalId?: string;
+  externalAccountId?: string;
 }
 
 export interface CardAccount {
@@ -45,10 +54,19 @@ export interface CardPurchase {
   cycleMonth: string;
   paymentMonth: string;
   status: CardPurchaseStatus;
-  sourceFormat: CardImportFormat;
+  sourceFormat: PurchaseSourceFormat;
   sourceName: string;
   /** Same as in Transaction. */
   categoryConfirmed?: boolean;
+  /** Same as in Transaction. */
+  externalId?: string;
+  externalAccountId?: string;
+  /** Still pending at the bank (open invoice, future installment): the next sync may replace it. */
+  provisional?: true;
+  /** Money back: lowers the invoice. Always read the value with purchaseValue(). */
+  refund?: true;
+  /** Official invoice this purchase belongs to (BankBill.id). */
+  billId?: string;
 }
 
 export interface CardInvoice {
@@ -64,6 +82,51 @@ export interface CardInvoice {
   total: number;
   paid: boolean;
   status: CardPurchaseStatus;
+  /** Total and dates come from the bank, not from the purchases. */
+  official?: true;
+  /** Official total minus the purchases: charges, previous balance or what was not imported. */
+  adjustment?: number;
+}
+
+/** Payment of an invoice, as seen on the card side. */
+export interface BankPayment {
+  id: string;
+  date: string;
+  amount: number;
+}
+
+/** An account of the bank sync and what it feeds here. The id is the account id at the provider. */
+export interface BankLink {
+  id: string;
+  kind: 'bank' | 'card';
+  institution: string;
+  lastDigits: string | null;
+  /** The person chose not to bring this account. */
+  ignored?: true;
+  /** Card that receives the purchases (kind "card"). */
+  cardId?: string;
+  /** Name in the bank list, as written in Transaction.bank (kind "bank"). */
+  bankName?: string;
+  /** Nothing before this day enters, so what was imported from files is not repeated. */
+  cutoff: string;
+  /** Moment up to which the bank's data was fully read, or null before the first time. */
+  lastSyncedAt: string | null;
+  /** Transactions the person unticked or deleted: they do not come back. */
+  ignoredIds: string[];
+  /** Accounts of an older connection to the same place, whose ids no longer exist. */
+  replaces?: string[];
+  /** Recent invoice payments seen on the card itself, to recognize them in the account later. */
+  cardPayments?: BankPayment[];
+}
+
+/** Official invoice of a card. The id is the bill id at the provider. */
+export interface BankBill {
+  id: string;
+  cardId: string;
+  dueDate: string;
+  closeDate?: string;
+  total: number;
+  payments: BankPayment[];
 }
 
 export interface MonthSummary {

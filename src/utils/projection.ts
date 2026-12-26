@@ -41,6 +41,15 @@ export function monthOf(date: Date): string {
   return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}`;
 }
 
+/**
+ * Mês em que as telas abrem: o mais recente com dados, mas no máximo o que vem. Parcelas
+ * futuras trazidas do banco criam faturas para daqui a muitos meses.
+ */
+export function defaultMonth(months: string[], today: Date = new Date()): string {
+  const latest = addMonths(monthOf(today), 1);
+  return months.find(month => month <= latest) ?? months[0] ?? '';
+}
+
 export function weightedAverage(values: number[]): number {
   // Pesos 1, 2, 3...: o mês mais recente pesa mais.
   let sum = 0;
@@ -156,6 +165,7 @@ export function buildCategoryHistory(
   const keys = hasOther ? [...top, OTHER_CATEGORY] : top;
 
   const rows = perMonth.map(({ month, items }) => {
+    // Estornos acima das compras deixam a categoria negativa; barra empilhada não desce de zero.
     const row: { month: string } & Record<string, number | string> = { month };
     for (const key of keys) row[key] = 0;
     for (const item of items) {
@@ -163,10 +173,20 @@ export function buildCategoryHistory(
       if (key === OTHER_CATEGORY && !hasOther) continue;
       row[key] = (row[key] as number) + item.amount;
     }
+    for (const key of keys) row[key] = Math.max(0, row[key] as number);
     return row;
   });
 
   return { keys, rows };
+}
+
+/**
+ * Parte de cada item no total. Item negativo (mais estorno que compra) fica com zero e
+ * sai da base, para nenhuma parte passar de 100%.
+ */
+export function withShares<T extends { amount: number }>(items: T[]): Array<T & { share: number }> {
+  const base = items.reduce((sum, item) => sum + Math.max(0, item.amount), 0);
+  return items.map(item => ({ ...item, share: base > 0 ? Math.max(0, item.amount) / base : 0 }));
 }
 
 /** Junta os itens de categoria de várias origens (conta e cartão) somando pelo nome. */
@@ -180,8 +200,6 @@ export function mergeCategoryItems(groups: ExpenseBreakdownItem[][]): ExpenseBre
       map.set(item.label, current);
     }
   }
-  const total = Array.from(map.values()).reduce((sum, item) => sum + item.amount, 0);
-  return Array.from(map.entries())
-    .map(([label, item]) => ({ label, ...item, share: total > 0 ? item.amount / total : 0 }))
+  return withShares(Array.from(map.entries()).map(([label, item]) => ({ label, ...item })))
     .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
 }
