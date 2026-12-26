@@ -48,7 +48,7 @@ interface Listeners {
 }
 
 /** Carrega o modelo do worker e devolve o que for preciso para observá-lo. */
-function loadWorker(options: { networkFails?: boolean } = {}) {
+function loadWorker(options: { networkFails?: boolean; variesByOrigin?: boolean } = {}) {
   const template = readFileSync(new URL('./sw-template.js', import.meta.url), 'utf8');
   const source = template.replace('__SW_CONFIG__', JSON.stringify(CONFIG));
 
@@ -69,7 +69,9 @@ function loadWorker(options: { networkFails?: boolean } = {}) {
     async delete(name: string) {
       return caches.delete(name);
     },
-    async match(request: FakeRequest | string, init?: { cacheName?: string }) {
+    async match(request: FakeRequest | string, init?: { cacheName?: string; ignoreVary?: boolean }) {
+      // Como no navegador: pedido com cabeçalhos diferentes não casa, a menos que se ignore o Vary.
+      if (options.variesByOrigin && !init?.ignoreVary) return undefined;
       const cache = init?.cacheName ? caches.get(init.cacheName) : undefined;
       return cache ? cache.match(request) : undefined;
     },
@@ -190,6 +192,19 @@ describe('service worker — o que funciona sem internet', () => {
     await install(worker);
     const response = await handleFetch(worker, request(`${ORIGIN}/`, { mode: 'navigate' }));
     expect(response).toEqual({ body: 'conteudo de /index.html', cached: true });
+  });
+
+  it('abre sem internet mesmo que o servidor tenha respondido com Vary', async () => {
+    const worker = loadWorker({ networkFails: true, variesByOrigin: true });
+    await install(worker);
+    expect(await handleFetch(worker, request(`${ORIGIN}/`, { mode: 'navigate' }))).toEqual({
+      body: 'conteudo de /index.html',
+      cached: true,
+    });
+    expect(await handleFetch(worker, request(`${ORIGIN}/assets/index-abc123.js`, { mode: 'cors' }))).toEqual({
+      body: 'conteudo de /assets/index-abc123.js',
+      cached: true,
+    });
   });
 
   it('atualiza a casca em cache quando a rede responde', async () => {
