@@ -12,7 +12,7 @@ export function BudgetSummary({ month, onOpenBudget }: { month: string; onOpenBu
     [budgets, getMonthCategoryTotals, month]
   );
   const flagged = report.rows.filter(row => row.status !== 'ok');
-  const usage = report.totalLimit > 0 ? report.totalBudgetedSpent / report.totalLimit : 0;
+  const usage = report.totalLimit > 0 ? Math.max(0, report.totalBudgetedSpent) / report.totalLimit : 0;
 
   return (
     <section className="dark-surface rounded-[16px] sm:rounded-[24px] p-4 sm:p-6" aria-labelledby="budget-summary-title">

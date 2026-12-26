@@ -1,11 +1,11 @@
 import { CloudError } from '../lib/cloud/errors';
 import type { Feedback } from '../lib/cloud/feedback';
 import type {
-  AiConsentRecord,
   ConsentRecord,
   CloudAuthEvent,
   CloudBackend,
   CloudUser,
+  FeatureConsentRecord,
   KeyHistoryRow,
   VaultHistoryRow,
   VaultRow,
@@ -22,7 +22,8 @@ interface FakeUser {
   confirmed: boolean;
   /** What user_metadata would hold: the record of the accepted documents. */
   consent: ConsentRecord | null;
-  aiConsent?: AiConsentRecord | null;
+  aiConsent?: FeatureConsentRecord | null;
+  bankConsent?: FeatureConsentRecord | null;
 }
 
 /**
@@ -195,9 +196,19 @@ export class FakeDevice implements CloudBackend {
     return user?.aiConsent?.version ?? null;
   }
 
-  async setAiConsent(record: AiConsentRecord | null) {
+  async setAiConsent(record: FeatureConsentRecord | null) {
     this.net('setAiConsent');
     this.me().aiConsent = record;
+  }
+
+  async getBankConsentVersion() {
+    const user = this.sessionEmail ? this.server.users.get(this.sessionEmail) : undefined;
+    return user?.bankConsent?.version ?? null;
+  }
+
+  async setBankConsent(record: FeatureConsentRecord | null) {
+    this.net('setBankConsent');
+    this.me().bankConsent = record;
   }
 
   onAuthEvent(listener: (event: CloudAuthEvent) => void) {

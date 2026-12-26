@@ -99,8 +99,8 @@ export interface SyncStatus {
   lastSyncedAt: string | null;
 }
 
-/** What the AI categorization needs from the account. Cloud only. */
-export interface CloudAiAccess {
+/** Switch of an optional feature that uses a server function (AI, bank sync). Cloud only. */
+export interface CloudFeatureAccess {
   /** Version of the texts accepted to turn it on, or null when it is off. */
   getConsentVersion(): Promise<string | null>;
   /** Records the acceptance of the current texts. */
@@ -140,8 +140,10 @@ export interface AuthProviderV2 {
   syncNow?(): Promise<void>;
   /** Cloud only: sends the tester's opinion. Never carries vault data. */
   sendFeedback?(feedback: Feedback): Promise<void>;
-  /** Cloud only. */
-  readonly ai?: CloudAiAccess;
+  /** Cloud only: AI categorization. */
+  readonly ai?: CloudFeatureAccess;
+  /** Cloud only: bank sync, which the server allows only to the site owner. */
+  readonly bank?: CloudFeatureAccess;
   /** Accounts known on this device (cloud: cached accounts). */
   listLocalAccounts(): Promise<UserAccount[]>;
   register(input: RegisterInput): Promise<RegisterResult>;

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type {
+  BankBill,
+  BankLink,
   CardAccount,
   CardExpenseBreakdown,
   CardInvoice,
@@ -9,7 +11,6 @@ import type {
   CategoryBudget,
   CategoryRule,
   ExpenseBreakdown,
-  ExpenseBreakdownItem,
   MonthSummary,
   MonthComparisonSummary,
   Transaction,
@@ -26,11 +27,19 @@ import {
 } from '../utils/categorize';
 import { mergeImportedCardPurchases, mergeImportedTransactions } from '../utils/importMerge';
 import type { ImportMergeResult } from '../utils/importMerge';
-import { applyPurchaseStatuses, getInvoiceStatus, recalculateInvoices } from '../utils/credit';
+import {
+  applyPurchaseStatuses,
+  getInvoiceStatus,
+  placeOnOfficialBills,
+  recalculateInvoices,
+} from '../utils/credit';
+import { adjustmentEntries, createExpenseBreakdown, purchaseEntries, sumEntries } from '../utils/breakdown';
 import { FinanceContext } from './FinanceContext.shared';
 import { budgetId } from '../utils/budget';
 import { applyReview } from '../lib/ai/review';
 import type { ReviewRow } from '../lib/ai/review';
+import { commitBankSync, withIgnoredItem } from '../lib/bank/sync';
+import type { BankSyncInput } from '../lib/bank/sync';
 import { mergeCategoryItems } from '../utils/projection';
 
 function getPreviousMonth(month: string): string {
@@ -39,55 +48,6 @@ function getPreviousMonth(month: string): string {
   const previousYear = date.getFullYear();
   const previousMonth = `${date.getMonth() + 1}`.padStart(2, '0');
   return `${previousYear}-${previousMonth}`;
-}
-
-function buildBreakdownItems(
-  entries: Array<{ label: string; amount: number }>
-): { items: ExpenseBreakdownItem[]; total: number } {
-  const totals = new Map<string, { amount: number; count: number }>();
-
-  for (const entry of entries) {
-    const label = (entry.label || 'Outros').trim() || 'Outros';
-    const amount = Math.abs(entry.amount);
-    const current = totals.get(label) || { amount: 0, count: 0 };
-    current.amount += amount;
-    current.count += 1;
-    totals.set(label, current);
-  }
-
-  const total = Array.from(totals.values()).reduce((sum, item) => sum + item.amount, 0);
-  const items = Array.from(totals.entries())
-    .map(([label, item]) => ({
-      label,
-      amount: item.amount,
-      count: item.count,
-      share: total > 0 ? item.amount / total : 0,
-    }))
-    .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
-
-  return { items, total };
-}
-
-function createExpenseBreakdown(
-  entries: Array<{ category: string; type: string; description: string; amount: number }>
-): ExpenseBreakdown {
-  const byCategoryResult = buildBreakdownItems(
-    entries.map(entry => ({ label: entry.category || 'Outros', amount: entry.amount }))
-  );
-  const byTypeResult = buildBreakdownItems(
-    entries.map(entry => ({ label: entry.type || 'Outros', amount: entry.amount }))
-  );
-  const merchantResult = buildBreakdownItems(
-    entries.map(entry => ({ label: entry.description || 'Sem descrição', amount: entry.amount }))
-  );
-
-  return {
-    byCategory: byCategoryResult.items,
-    byType: byTypeResult.items,
-    topMerchants: merchantResult.items.slice(0, 3),
-    largestCategory: byCategoryResult.items[0] || null,
-    total: byCategoryResult.total,
-  };
 }
 
 function newRuleId(): string {
@@ -168,6 +128,8 @@ export function FinanceProvider({
   const [storedInvoices, setStoredInvoices] = useState<CardInvoice[]>([]);
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [budgets, setBudgets] = useState<CategoryBudget[]>([]);
+  const [bankLinks, setBankLinks] = useState<BankLink[]>([]);
+  const [bankBills, setBankBills] = useState<BankBill[]>([]);
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [saver] = useState(() => createVaultSaver(store));
@@ -188,6 +150,10 @@ export function FinanceProvider({
     if (!backupShape || data.budgets !== undefined) {
       setBudgets(withRenamedBudgets(safeArray<CategoryBudget>(data.budgets)));
     }
+    // Um backup sem isso (antigo) zera as ligações com o banco: elas falariam de lançamentos
+    // que o backup não tem, e a próxima sincronização deixaria um buraco.
+    setBankLinks(safeArray(backupShape ? data.bankLinks : data.bank_links));
+    setBankBills(safeArray(backupShape ? data.bankBills : data.bank_bills));
   }, []);
 
   // Load the vault once per mount (or per explicit retry). A new store for the same
@@ -259,8 +225,22 @@ export function FinanceProvider({
       invoices: storedInvoices,
       rules,
       budgets,
+      bank_links: bankLinks,
+      bank_bills: bankBills,
     });
-  }, [loaded, saver, store, transactions, cardAccounts, storedCardPurchases, storedInvoices, rules, budgets]);
+  }, [
+    loaded,
+    saver,
+    store,
+    transactions,
+    cardAccounts,
+    storedCardPurchases,
+    storedInvoices,
+    rules,
+    budgets,
+    bankLinks,
+    bankBills,
+  ]);
 
   // Pending edits are written, not dropped: when the page is hidden and when the
   // provider unmounts (sign out, lock). The saver uses the latest store, and a
@@ -292,8 +272,9 @@ export function FinanceProvider({
     setLoadState({ status: 'ready' });
   }, [store, applyData]);
 
-  const cardInvoices = recalculateInvoices(cardAccounts, storedCardPurchases, storedInvoices);
-  const cardPurchases = applyPurchaseStatuses(storedCardPurchases, cardInvoices);
+  const placedPurchases = placeOnOfficialBills(storedCardPurchases, cardAccounts, bankBills);
+  const cardInvoices = recalculateInvoices(cardAccounts, placedPurchases, storedInvoices, bankBills);
+  const cardPurchases = applyPurchaseStatuses(placedPurchases, cardInvoices);
 
   const addTransactions = useCallback(
     (newTransactions: Transaction[]): ImportMergeResult => {
@@ -350,7 +331,10 @@ export function FinanceProvider({
 
   const removeTransaction = useCallback((id: string) => {
     setTransactions(prev => prev.filter(transaction => transaction.id !== id));
-  }, []);
+    // O que veio do banco e foi apagado não pode voltar na próxima sincronização.
+    const removed = transactions.find(transaction => transaction.id === id);
+    if (removed) setBankLinks(prev => withIgnoredItem(prev, removed));
+  }, [transactions]);
 
   const updateTransaction = useCallback((transaction: Transaction) => {
     setTransactions(prev => prev.map(item => (item.id === transaction.id ? transaction : item)));
@@ -391,6 +375,30 @@ export function FinanceProvider({
     [transactions, storedCardPurchases, rules]
   );
 
+  const applyBankSync = useCallback(
+    (input: BankSyncInput, unchecked: ReadonlySet<string>) => {
+      const result = commitBankSync(
+        {
+          transactions,
+          purchases: storedCardPurchases,
+          cards: cardAccounts,
+          rules,
+          links: bankLinks,
+          bills: bankBills,
+        },
+        input,
+        unchecked
+      );
+      setTransactions(result.data.transactions);
+      setStoredCardPurchases(result.data.purchases);
+      setCardAccounts(result.data.cards);
+      setBankLinks(result.data.links);
+      setBankBills(result.data.bills);
+      return result.summary;
+    },
+    [transactions, storedCardPurchases, cardAccounts, rules, bankLinks, bankBills]
+  );
+
   const clearAll = useCallback(() => {
     setTransactions([]);
     setCardAccounts([]);
@@ -398,6 +406,8 @@ export function FinanceProvider({
     setStoredInvoices([]);
     setRules([]);
     setBudgets([]);
+    setBankLinks([]);
+    setBankBills([]);
   }, []);
 
   const setBudget = useCallback((category: string, limit: number | null) => {
@@ -419,9 +429,11 @@ export function FinanceProvider({
       invoices: storedInvoices,
       rules,
       budgets,
+      bankLinks,
+      bankBills,
       exportDate: new Date().toISOString(),
     }, null, 2);
-  }, [transactions, cardAccounts, storedCardPurchases, storedInvoices, rules, budgets]);
+  }, [transactions, cardAccounts, storedCardPurchases, storedInvoices, rules, budgets, bankLinks, bankBills]);
 
   const importFinanceBackup = useCallback((jsonString: string) => {
     applyData(JSON.parse(jsonString), true);
@@ -444,22 +456,32 @@ export function FinanceProvider({
     [transactions]
   );
 
-  const getMonthInvoicePurchases = useCallback(
-    (month: string) =>
-      getCardInvoicesByMonth(month).flatMap(invoice =>
-        invoice.purchases.map(purchase => ({
-          category: purchase.category,
-          description: purchase.description,
-          amount: purchase.amount,
-          type: 'Cartão' as const,
-        }))
-      ),
+  const getMonthInvoiceEntries = useCallback(
+    (month: string) => {
+      const invoices = getCardInvoicesByMonth(month);
+      return [
+        ...purchaseEntries(invoices.flatMap(invoice => invoice.purchases), 'Cartão'),
+        ...adjustmentEntries(invoices, 'Cartão'),
+      ];
+    },
     [getCardInvoicesByMonth]
   );
 
   const getOpenPurchasesForMonth = useCallback(
     (month: string) => cardPurchases.filter(purchase => purchase.paymentMonth > month && purchase.status !== 'paga'),
     [cardPurchases]
+  );
+
+  /** Compras abertas e o ajuste das faturas oficiais que ainda vão vencer. */
+  const getOpenEntries = useCallback(
+    (month: string) => [
+      ...purchaseEntries(getOpenPurchasesForMonth(month), 'Cartão aberto'),
+      ...adjustmentEntries(
+        cardInvoices.filter(invoice => invoice.paymentMonth > month && !invoice.paid),
+        'Cartão aberto'
+      ),
+    ],
+    [cardInvoices, getOpenPurchasesForMonth]
   );
 
   const getCardMonthSnapshot = useCallback(
@@ -473,11 +495,11 @@ export function FinanceProvider({
         invoicesToPay,
         upcomingInvoices,
         openPurchases,
-        currentOpenTotal: openPurchases.reduce((sum, purchase) => sum + Math.abs(purchase.amount), 0),
+        currentOpenTotal: sumEntries(getOpenEntries(month)),
         totalInvoicesToPay: invoicesToPay.reduce((sum, invoice) => sum + invoice.total, 0),
       };
     },
-    [cardInvoices, getOpenPurchasesForMonth]
+    [cardInvoices, getOpenPurchasesForMonth, getOpenEntries]
   );
 
   const getMonthSummary = useCallback(
@@ -523,7 +545,7 @@ export function FinanceProvider({
       const entries = getMonthExpenseTransactions(month).map(transaction => ({
         category: transaction.category,
         description: transaction.description,
-        amount: transaction.amount,
+        amount: Math.abs(transaction.amount),
         // Mesmo rotulo do selo da transacao, para o grafico "Como gastei" nao
         // divergir da lista.
         type: getTypeLabel(transaction.type),
@@ -535,24 +557,17 @@ export function FinanceProvider({
 
   const getCardExpenseBreakdown = useCallback(
     (month: string): CardExpenseBreakdown => {
-      const invoiceEntries = getMonthInvoicePurchases(month);
-      const openPurchases = getOpenPurchasesForMonth(month);
-      const openEntries = openPurchases.map(purchase => ({
-        category: purchase.category,
-        description: purchase.description,
-        amount: purchase.amount,
-        type: 'Cartão aberto',
-      }));
+      const openEntries = getOpenEntries(month);
 
       return {
         month,
-        invoiceBreakdown: createExpenseBreakdown(invoiceEntries),
+        invoiceBreakdown: createExpenseBreakdown(getMonthInvoiceEntries(month)),
         openBreakdown: createExpenseBreakdown(openEntries),
-        afterClosingCount: openPurchases.length,
-        afterClosingTotal: openPurchases.reduce((sum, purchase) => sum + Math.abs(purchase.amount), 0),
+        afterClosingCount: getOpenPurchasesForMonth(month).length,
+        afterClosingTotal: sumEntries(openEntries),
       };
     },
-    [getMonthInvoicePurchases, getOpenPurchasesForMonth]
+    [getMonthInvoiceEntries, getOpenPurchasesForMonth, getOpenEntries]
   );
 
   const getMonthCategoryTotals = useCallback(
@@ -633,6 +648,9 @@ export function FinanceProvider({
         replaceTransactions,
         reapplyCategories,
         applyCategoryReview,
+        bankLinks,
+        bankBills,
+        applyBankSync,
         clearAll,
         exportFinanceBackup,
         importFinanceBackup,

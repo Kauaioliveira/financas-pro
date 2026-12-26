@@ -129,11 +129,16 @@ function applyDynamicRules(lower: string, rules: CategoryRule[]): string | null 
 /**
  * Categoria ao reaplicar as regras. O que a pessoa confirmou sem regra que o repita
  * (descrição genérica demais) não volta para "Outros"; uma regra que case ainda vence.
+ * A exceção é o pagamento de fatura reconhecido pelo valor na sincronização com o banco:
+ * nem uma regra o devolve para os gastos, porque a fatura já foi contada.
  */
 export function reapplyCategory(
-  item: { description: string; category: string; categoryConfirmed?: boolean },
+  item: { description: string; category: string; categoryConfirmed?: boolean; typeConfirmed?: boolean },
   rules: CategoryRule[]
 ): string {
+  if (item.categoryConfirmed && item.typeConfirmed && isInvoicePaymentTransaction('', item.category)) {
+    return item.category;
+  }
   const category = guessCategory(item.description, rules);
   return category === 'Outros' && item.categoryConfirmed ? item.category : category;
 }

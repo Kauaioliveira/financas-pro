@@ -61,8 +61,17 @@ describe('privacy policy', () => {
     ['que sai em texto aberto para a Anthropic', /texto aberto[\s\S]*Anthropic/i],
     ['o prazo de retenção e as exceções', /até 30 dias por padrão[\s\S]*violação das regras de uso ou exigência legal/i],
     ['que não treina sem permissão', /não usa esse conteúdo para treinar modelos sem permissão/i],
+    ['que a sincronização com o banco é só do responsável', /liberado só para o responsável pelo site/i],
+    ['que a Pluggy guarda extrato e faturas, sem inventar prazo', /Pluggy[^\n]*guarda[^\n]*política de privacidade dela/i],
+    ['que os dados do banco passam em claro pela Cloudflare', /passam em texto aberto[^\n]*Cloudflare/i],
+    ['que desligar aqui não retira a autorização', /Retire a autorização também no site da Pluggy/i],
+    ['as duas exceções em "o que ninguém consegue ver"', /Há duas exceções[^\n]*IA[^\n]*Pluggy/i],
   ])('says %s', (_name, pattern) => {
     expect(content).toMatch(pattern);
+  });
+
+  it('does not say that the app never connects to a bank', () => {
+    expect(content).not.toMatch(/não se conecta ao seu banco/i);
   });
 
   it('does not promise a delete button the app does not have', () => {
@@ -77,7 +86,8 @@ describe('beta terms', () => {
     ['que é um teste sem garantia', /Sem garantia/],
     ['que pode perder dados', /perder/i],
     ['que o kit é responsabilidade do usuário', /kit de recuperação/i],
-    ['que o app não conecta ao banco', /não se conecta ao seu banco/i],
+    ['que quem participa do beta não conecta o banco', /quem participa do beta, não se conecta ao banco/i],
+    ['que não movimenta dinheiro', /Não movimenta dinheiro/],
     ['como encerrar', /Encerramento/],
     ['a versão aceita no cadastro', new RegExp(LEGAL_VERSION)],
   ])('says %s', (_name, pattern) => {

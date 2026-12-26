@@ -24,6 +24,7 @@ import {
   monthOf,
   OTHER_CATEGORY,
   projectSpending,
+  withShares,
 } from '../utils/projection';
 import type { MonthSpend } from '../utils/projection';
 
@@ -89,12 +90,12 @@ export function SpendingCharts({ selectedMonth, months }: { selectedMonth: strin
       const key = history.keys.includes(item.label) ? item.label : OTHER_CATEGORY;
       totals.set(key, (totals.get(key) || 0) + item.amount);
     }
-    const total = Array.from(totals.values()).reduce((sum, value) => sum + value, 0);
-    return history.keys
-      .filter(key => (totals.get(key) || 0) > 0)
-      .map(key => ({ name: key, value: totals.get(key) || 0, share: total > 0 ? (totals.get(key) || 0) / total : 0 }));
+    // Categoria com mais estorno que compra não vira fatia, mas desconta do total do centro.
+    return withShares(history.keys.map(key => ({ name: key, amount: totals.get(key) || 0 }))).filter(
+      item => item.amount > 0
+    );
   }, [categoriesOf, selectedMonth, history.keys]);
-  const donutTotal = donutData.reduce((sum, item) => sum + item.value, 0);
+  const donutTotal = categoriesOf(selectedMonth).reduce((sum, item) => sum + item.amount, 0);
 
   const projection = useMemo(() => {
     // Meses fechados: tudo antes do mês corrente do calendário.
@@ -161,7 +162,7 @@ export function SpendingCharts({ selectedMonth, months }: { selectedMonth: strin
                   <PieChart>
                     <Pie
                       data={donutData}
-                      dataKey="value"
+                      dataKey="amount"
                       nameKey="name"
                       innerRadius={58}
                       outerRadius={86}
@@ -197,7 +198,7 @@ export function SpendingCharts({ selectedMonth, months }: { selectedMonth: strin
                       <span className="truncate text-slate-200">{entry.name}</span>
                     </span>
                     <span className="shrink-0 text-slate-300">
-                      {formatCurrency(entry.value)}{' '}
+                      {formatCurrency(entry.amount)}{' '}
                       <span className="text-xs text-slate-500">{(entry.share * 100).toFixed(0)}%</span>
                     </span>
                   </li>

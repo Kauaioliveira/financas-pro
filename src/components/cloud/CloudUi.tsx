@@ -5,6 +5,10 @@ import { Eye, EyeOff, Loader2, Wallet } from 'lucide-react';
 export const CTA_GRADIENT = 'linear-gradient(135deg, #22d3ee, #3b82f6)';
 export const FOCUS_RING =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300';
+/** Buttons and fields of the panels inside the app (the ones below are for the auth screens). */
+export const PANEL_PRIMARY = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`;
+export const PANEL_SECONDARY = `cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`;
+export const PANEL_FIELD = `w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-sm text-slate-100 outline-none transition focus:border-cyan-200/40 ${FOCUS_RING}`;
 const INPUT_CLASS =
   'mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-200/40 focus:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-cyan-300/50 disabled:opacity-60';
 

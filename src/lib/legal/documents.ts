@@ -15,7 +15,7 @@ import type { LegalRoute } from './routes';
 export type { LegalRoute };
 
 /** Version recorded with the account when someone accepts. Bump it when the text changes. */
-export const LEGAL_VERSION = '2026-12-25';
+export const LEGAL_VERSION = '2026-12-26';
 
 export const PLACEHOLDER_MARK = 'o dono precisa preencher';
 
@@ -61,8 +61,9 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Embrulhos da chave: pedaços cifrados que só a sua senha ou o seu kit de recuperação conseguem abrir.',
         'Opiniões enviadas em "Dar opinião": o texto que você escrever, o nome da tela em que você estava e a versão do app.',
         'Registros técnicos dos provedores: data, hora e endereço IP dos acessos ficam nos registros do Supabase e da Cloudflare, pelo prazo deles.',
-        'O app não pede CPF, telefone nem endereço, e não se conecta ao seu banco.',
+        'O app não pede CPF, telefone nem endereço, nem a senha do seu banco.',
         'Só se você ligar a categorização com IA: o texto das descrições que você marcar para envio (veja "Categorização com IA").',
+        'Só para o responsável pelo site, se ele ligar a sincronização com o banco: extrato, compras e faturas das contas que ele conectou (veja "Sincronização com o banco").',
       ],
     },
     {
@@ -70,7 +71,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: [
         'Os dados da conta servem para você entrar, manter seus dados sincronizados entre aparelhos e receber e-mails sobre a própria conta. As opiniões servem para corrigir defeitos e decidir o que melhorar.',
         'A base legal é a execução do contrato de uso do beta, que você aceita no cadastro (art. 7º, V, da LGPD), e o seu consentimento específico para a transferência internacional (art. 33, VIII).',
-        'A categorização com IA tem um consentimento à parte, que você dá ao ligá-la e retira ao desligá-la.',
+        'A categorização com IA e a sincronização com o banco têm, cada uma, um consentimento à parte, que você dá ao ligar e retira ao desligar.',
       ],
     },
     {
@@ -80,9 +81,10 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Cloudflare (entrega do site): rede distribuída por vários países.',
         'Google (Gmail): envia os e-mails de confirmação de cadastro e de redefinição de senha.',
         'Anthropic (só com a categorização com IA ligada): empresa sediada nos Estados Unidos; recebe as descrições que você marcar.',
+        'Pluggy (só com a sincronização com o banco ligada): empresa que presta o serviço de Open Finance; recebe do banco e guarda o extrato e as faturas das contas conectadas. Onde e por quanto tempo ela guarda está na política de privacidade dela.',
       ],
       paragraphs: [
-        'Por causa disso, os dados da sua conta podem ser tratados fora do Brasil. É por isso que o cadastro pede uma caixa de consentimento só para esse ponto. O conteúdo financeiro continua cifrado onde quer que esteja: sair do país não o torna legível. A exceção são as descrições que você enviar para a categorização com IA.',
+        'Por causa disso, os dados da sua conta podem ser tratados fora do Brasil. É por isso que o cadastro pede uma caixa de consentimento só para esse ponto. O conteúdo financeiro continua cifrado onde quer que esteja: sair do país não o torna legível. As exceções são as descrições que você enviar para a categorização com IA e, para quem liga a sincronização com o banco, os dados que passam pela Pluggy.',
       ],
     },
     {
@@ -100,11 +102,24 @@ export const PRIVACY_POLICY: LegalDocument = {
       ],
     },
     {
+      title: 'Sincronização com o banco (opcional)',
+      paragraphs: [
+        'Este recurso está liberado só para o responsável pelo site. Para as outras contas ele não aparece, e o servidor recusa o pedido. Mesmo para o responsável, vem desligado, só existe no modo nuvem e só funciona depois do aceite. Ele também é uma exceção à promessa de que o servidor não vê os seus dados.',
+      ],
+      items: [
+        'Como funciona: a pessoa autoriza o acesso às contas no site da Pluggy e do próprio banco, pelo Open Finance. O app não recebe a senha do banco e só lê: não movimenta dinheiro.',
+        'Quem guarda: a Pluggy recebe do banco e guarda o extrato, as compras e as faturas das contas conectadas. O uso e o prazo são os da política de privacidade dela: consulte antes de conectar.',
+        'Por onde passa: a cada sincronização pedida, esses dados saem da Pluggy, passam em texto aberto (sem a cifra do cofre, por conexão HTTPS) por uma função do app na Cloudflare, que confere a sessão, e chegam ao aparelho. O código do app não os grava nem registra no servidor.',
+        'No app: os lançamentos só entram depois da confirmação na tela, e então ficam no cofre cifrado, como os outros.',
+        'Para desligar: aba Importar Extrato, botão "Desligar". Isso para as buscas do app, mas não apaga o que a Pluggy já guarda nem retira a autorização dada ao banco. Retire a autorização também no site da Pluggy ou no aplicativo do banco, e peça a ela a exclusão dos dados, se quiser.',
+      ],
+    },
+    {
       title: 'O que ninguém consegue ver',
       items: [
         'A sua senha: ela não sai do seu aparelho. O servidor recebe um segredo derivado dela, que não abre os seus dados.',
         'O seu kit de recuperação: as 12 palavras nunca são enviadas.',
-        'O conteúdo do cofre: nem o responsável pelo app nem o Supabase conseguem ler suas transações. A única exceção são as descrições que você escolher enviar para a categorização com IA.',
+        'O conteúdo do cofre: nem o responsável pelo app nem o Supabase conseguem ler suas transações. Há duas exceções, as duas opcionais e desligadas por padrão: as descrições que você escolher enviar para a categorização com IA e, só para o responsável pelo site, os dados que a sincronização com o banco traz pela Pluggy.',
       ],
       paragraphs: [
         'A outra face disso: se você perder a senha e o kit ao mesmo tempo, ninguém consegue recuperar seus dados. Guarde o kit em papel.',
@@ -165,7 +180,7 @@ export const BETA_TERMS: LegalDocument = {
     {
       title: 'O que é este beta',
       paragraphs: [
-        'É um teste gratuito, por convite, de um app que organiza finanças pessoais a partir de extratos e faturas que você mesmo importa. Não há cobrança nem plano pago no beta.',
+        'É um teste gratuito, por convite, de um app que organiza finanças pessoais a partir de extratos e faturas que você mesmo importa. A sincronização direta com o banco é opcional e está liberada só para o responsável pelo site. Não há cobrança nem plano pago no beta.',
       ],
     },
     {
@@ -200,8 +215,8 @@ export const BETA_TERMS: LegalDocument = {
     {
       title: 'O que o app não faz',
       items: [
-        'Não se conecta ao seu banco e não movimenta dinheiro.',
-        'Não é consultoria financeira, contábil nem tributária: os números dependem dos arquivos que você importa.',
+        'Não movimenta dinheiro, não pede a senha do banco e, para quem participa do beta, não se conecta ao banco. A sincronização opcional, só para leitura, está liberada apenas para o responsável pelo site.',
+        'Não é consultoria financeira, contábil nem tributária: os números dependem dos dados que entram, por arquivo ou pela sincronização.',
         'Não recupera dados por e-mail: o e-mail devolve o acesso à conta, e só o kit devolve os dados.',
       ],
     },

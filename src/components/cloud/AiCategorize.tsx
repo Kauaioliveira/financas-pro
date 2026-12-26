@@ -17,14 +17,16 @@ import {
 import type { ReviewRow } from '../../lib/ai/review';
 import { LEGAL_VERSION } from '../../lib/legal/documents';
 import { legalHash } from '../../lib/legal/routes';
-import { CTA_GRADIENT, ErrorMessage, FOCUS_RING } from './CloudUi';
+import {
+  CTA_GRADIENT,
+  ErrorMessage,
+  PANEL_FIELD as FIELD,
+  PANEL_PRIMARY as PRIMARY,
+  PANEL_SECONDARY as SECONDARY,
+} from './CloudUi';
 import { errorText } from './errorText';
 
 type Step = { name: 'idle' } | { name: 'select'; selected: Set<string> } | { name: 'review'; rows: ReviewRow[] };
-
-const PRIMARY = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`;
-const SECONDARY = `cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`;
-const FIELD = `w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-sm text-slate-100 outline-none transition focus:border-cyan-200/40 ${FOCUS_RING}`;
 
 function times(count: number): string {
   return count === 1 ? '1 lançamento' : `${count} lançamentos`;
