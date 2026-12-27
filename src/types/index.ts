@@ -67,6 +67,8 @@ export interface CardPurchase {
   refund?: true;
   /** Official invoice this purchase belongs to (BankBill.id). */
   billId?: string;
+  /** Installment printed with the original purchase date: months from the date's invoice to its own. */
+  installmentShift?: number;
 }
 
 export interface CardInvoice {

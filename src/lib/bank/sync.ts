@@ -363,6 +363,7 @@ function refreshPurchase(existing: CardPurchase, fresh: CardPurchase): CardPurch
     externalId: fresh.externalId,
     externalAccountId: fresh.externalAccountId,
   };
+  if (!samePlace) delete next.installmentShift;
   // Settled once, never provisional again: provisional items may be removed.
   if (!fresh.provisional) delete next.provisional;
   if (fresh.refund) next.refund = true;

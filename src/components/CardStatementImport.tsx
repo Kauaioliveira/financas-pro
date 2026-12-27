@@ -18,12 +18,15 @@ import {
   describeCardImportResult,
   describeCardStatementError,
   describeHeldRefunds,
+  describeMisplaced,
+  describeStatementWarning,
   getCardFileFormat,
   groupPurchasesByInvoice,
 } from '../utils/cardImport';
 import { buildCardPurchase, getInvoiceStatus, purchaseValue } from '../utils/credit';
 import type { CardImportMergeResult } from '../utils/importMerge';
-import { formatCurrency, formatDate, getMonthLabel, parseCardStatementFile } from '../utils/parser';
+import { formatCurrency, formatDate, getMonthLabel, readCardStatementFile } from '../utils/parser';
+import type { StatementWarning } from '../utils/parser';
 import { CardAccountModal } from './CardAccountModal';
 import { CardPickerModal } from './CardPickerModal';
 
@@ -132,17 +135,19 @@ export function CardStatementImport({
     pendingFileRef.current = null;
     setIsLoading(true);
     try {
-      const purchases = await parseCardStatementFile(file, card);
+      const { purchases, warnings } = await readCardStatementFile(file, card);
       if (purchases.length === 0) {
         setCardDraft(null);
         setError({
           message:
-            'Nenhuma compra encontrada nesse arquivo. Confira se é a fatura do cartão — linhas de pagamento, juros, anuidade e totais são ignoradas.',
+            warnings.length > 0
+              ? `Nenhuma compra entrou: não foi possível entender a data de ${warnings.map(warningLabel).join('; ')}.`
+              : 'Nenhuma compra encontrada nesse arquivo. Confira se é a fatura do cartão — linhas de pagamento, juros, anuidade e totais são ignoradas.',
           action: 'file',
         });
         return;
       }
-      setCardDraft({ cardId: card.id, preview: purchases, fileName: file.name, file });
+      setCardDraft({ cardId: card.id, preview: purchases, warnings, fileName: file.name, file });
     } catch (err) {
       setCardDraft(null);
       setError({ message: describeCardStatementError(err), action: 'file' });
@@ -179,7 +184,10 @@ export function CardStatementImport({
     setSelectedCardId(card.id);
     setError(null);
 
-    const file = pendingFileRef.current;
+    // Mudar o fechamento ou o vencimento muda onde cada parcela cai: lê o arquivo de novo.
+    const daysChanged =
+      cardEditor?.card && (cardEditor.card.closingDay !== card.closingDay || cardEditor.card.dueDay !== card.dueDay);
+    const file = pendingFileRef.current ?? (daysChanged && cardDraft?.cardId === card.id ? cardDraft.file : null);
     pendingFileRef.current = null;
     if (file) void handleFile(file, card);
   }
@@ -465,6 +473,9 @@ export function CardStatementImport({
                   </ul>
                 </div>
               )}
+              {importResult.misplaced && (
+                <p className="mt-2 text-sm leading-6 text-amber-100">{describeMisplaced(importResult.misplaced.length)}</p>
+              )}
               {importResult.skipped.length > 0 && (
                 <details className="mt-2">
                   <summary
@@ -548,6 +559,22 @@ export function CardStatementImport({
               </button>
             </div>
           </div>
+
+          {cardDraft && cardDraft.warnings.length > 0 && (
+            <div className="border-b border-white/8 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+              <p className="flex items-center gap-2 font-semibold">
+                <AlertTriangle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                Confira antes de confirmar
+              </p>
+              <ul aria-label="Avisos da fatura" className="mt-2 max-h-60 space-y-1 overflow-y-auto text-xs leading-5">
+                {cardDraft.warnings.map((warning, index) => (
+                  <li key={index} className="[overflow-wrap:anywhere]">
+                    <span className="font-semibold">{warningLabel(warning)}</span> — {describeStatementWarning(warning.reason)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="grid gap-4 p-4">
             {previewGroups.map(group => {
@@ -644,6 +671,11 @@ export function CardStatementImport({
       )}
     </section>
   );
+}
+
+function warningLabel({ date, description, amount }: StatementWarning): string {
+  const day = /^\d{4}-/.test(date) ? formatDate(date) : date || 'sem data';
+  return `${day} ${description} (${formatCurrency(amount)})`;
 }
 
 function StepTitle({ number, title, hint }: { number: number; title: string; hint?: string }) {

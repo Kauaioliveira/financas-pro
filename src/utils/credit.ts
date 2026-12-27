@@ -20,6 +20,10 @@ export function getCardCycleMonth(date: string, closingDay: number): string {
   return format(cycleBase, 'yyyy-MM');
 }
 
+export function addCycleMonths(cycleMonth: string, months: number): string {
+  return format(addMonths(parse(`${cycleMonth}-01`, 'yyyy-MM-dd', new Date()), months), 'yyyy-MM');
+}
+
 export function getInvoiceCloseDate(cycleMonth: string, closingDay: number): string {
   return clampDay(cycleMonth, closingDay);
 }
@@ -54,7 +58,7 @@ export function buildCardPurchase(
   raw: Omit<CardPurchase, 'cycleMonth' | 'paymentMonth' | 'status'>,
   card: CardAccount
 ): CardPurchase {
-  const cycleMonth = getCardCycleMonth(raw.date, card.closingDay);
+  const cycleMonth = addCycleMonths(getCardCycleMonth(raw.date, card.closingDay), raw.installmentShift ?? 0);
   const paymentMonth = getInvoicePaymentMonth(cycleMonth, card.closingDay, card.dueDay);
   return {
     ...raw,

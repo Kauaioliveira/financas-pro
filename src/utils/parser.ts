@@ -5,8 +5,10 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import type { CardAccount, CardPurchase, Transaction } from '../types';
 import { categorizeTransaction, guessCategory } from './categorize';
-import { settleCardLines } from './cardLines';
+import { isCardPaymentText, settleCardLines } from './cardLines';
 import { buildCardPurchase } from './credit';
+import { parseInstallment, placeInstallments, resolveInstallmentDate } from './installments';
+import type { InstallmentDoubt, StatementHints } from './installments';
 
 GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url).toString();
 
@@ -19,6 +21,26 @@ type ParsedCardPurchaseInput = Pick<
   CardPurchase,
   'id' | 'cardId' | 'cardName' | 'bankName' | 'date' | 'description' | 'amount' | 'category' | 'sourceFormat' | 'sourceName' | 'refund'
 >;
+
+/** Linha da fatura que a pessoa precisa conferir: ficou de fora ou a fatura dela é duvidosa. */
+export interface StatementWarning {
+  reason: 'sem-data' | InstallmentDoubt;
+  /** Como está escrita no arquivo (sem-data) ou yyyy-MM-dd. */
+  date: string;
+  description: string;
+  amount: number;
+}
+
+export interface CardStatement {
+  purchases: CardPurchase[];
+  warnings: StatementWarning[];
+}
+
+interface CardRead {
+  rows: ParsedCardPurchaseInput[];
+  unread: StatementWarning[];
+  hints: StatementHints;
+}
 
 type CardParserContext = {
   card: CardAccount;
@@ -46,8 +68,8 @@ export type BankStatementParseMeta = {
 
 type BankPdfParser = (pdfText: string, bankName: string, dateCtx: StatementDateContext) => Transaction[];
 
-type CardCsvParser = (csvText: string, context: CardParserContext) => ParsedCardPurchaseInput[];
-type CardPdfParser = (pdfText: string, context: CardParserContext) => ParsedCardPurchaseInput[];
+type CardCsvParser = (csvText: string, context: CardParserContext) => CardRead;
+type CardPdfParser = (pdfText: string, context: CardParserContext) => CardRead;
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -285,6 +307,44 @@ function shouldIgnoreCardRow(description: string): boolean {
   );
 }
 
+/**
+ * Data de uma linha de fatura. Parcela sem ano costuma trazer o dia da compra, de antes
+ * do período do arquivo: o ano sai do número da parcela.
+ */
+function cardLineDate(
+  rawDate: string,
+  description: string,
+  dateContext: StatementDateContext,
+  hints: StatementHints,
+): string | null {
+  const parsed = parseDateSmart(rawDate, dateContext);
+  const installment = parseInstallment(description);
+  // Um dia dentro do período do arquivo já está resolvido.
+  if (!installment || (parsed && hints.periodEndIso)) return parsed;
+
+  const written = hints.periodEndIso ?? hints.dueDate;
+  const today = format(new Date(), 'yyyy-MM-dd');
+  if (!written && parsed && parsed <= today) return parsed;
+  return resolveInstallmentDate(rawDate, written ?? today, installment) ?? parsed;
+}
+
+/** Linha com descrição e valor mas sem data que se entenda: avisa, em vez de sumir. */
+function unreadLine(date: string, description: string, amount: number): StatementWarning[] {
+  if (!description || amount === 0 || shouldIgnoreCardRow(description) || isCardPaymentText(description)) return [];
+  return [{ reason: 'sem-data', date: date.trim(), description, amount: Math.abs(amount) }];
+}
+
+/** Vencimento escrito no PDF, que não seja o da próxima fatura. */
+function findDueDate(lines: string[]): string | undefined {
+  for (const line of lines) {
+    if (/pr[oó]xim/i.test(line)) continue;
+    const match = /vencimento\D{0,30}?(\d{2}\/\d{2}\/20\d{2})/i.exec(line);
+    const iso = match && parseFullBrDateToIso(match[1]);
+    if (iso) return iso;
+  }
+  return undefined;
+}
+
 function cleanPdfText(value: string): string {
   return value.split('\u0000').join('').replace(/\s+/g, ' ').trim();
 }
@@ -454,16 +514,20 @@ export function parseOFX(ofxText: string, bankName: string): Transaction[] {
   return transactions;
 }
 
-function normalizeCardPurchases(
-  rows: ParsedCardPurchaseInput[],
-  card: CardAccount
-): CardPurchase[] {
-  return rows
-    .map(row => buildCardPurchase(row, card))
-    .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
+function buildStatement({ rows, unread, hints }: CardRead, card: CardAccount): CardStatement {
+  const placed = placeInstallments(settleCardLines(rows, shouldIgnoreCardRow), card, hints);
+  const warnings = placed.flatMap(({ line, doubt }) =>
+    doubt ? [{ reason: doubt, date: line.date, description: line.description, amount: Math.abs(line.amount) }] : [],
+  );
+  return {
+    purchases: placed
+      .map(({ line }) => buildCardPurchase(line, card))
+      .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description)),
+    warnings: [...unread, ...warnings],
+  };
 }
 
-function parseGenericCardCSV(csvText: string, context: CardParserContext): ParsedCardPurchaseInput[] {
+function parseGenericCardCSV(csvText: string, context: CardParserContext): CardRead {
   const cardCsvCtx = extractStatementPeriodInfo(csvText).dateContext;
   const sample = csvText.slice(0, 2000);
   const delimiter = (sample.match(/;/g) || []).length > (sample.match(/,/g) || []).length ? ';' : undefined;
@@ -485,11 +549,14 @@ function parseGenericCardCSV(csvText: string, context: CardParserContext): Parse
     throw new Error('Não encontrei colunas de data, descrição e valor no CSV do cartão.');
   }
 
+  const unread: StatementWarning[] = [];
   const rows = result.data
     .map((row: CSVRow): ParsedCardPurchaseInput | null => {
       const description = (row[descCol] || '').trim();
-      const parsedDate = parseDateSmart(row[dateCol] || '', cardCsvCtx);
+      const rawDate = row[dateCol] || '';
+      const parsedDate = cardLineDate(rawDate, description, cardCsvCtx, cardCsvCtx);
       const amount = parseCardAmount(row[amountCol] || '');
+      if (!parsedDate) unread.push(...unreadLine(rawDate, description, amount));
       if (!parsedDate || !description || amount === 0) return null;
       return {
         id: generateId(),
@@ -505,7 +572,7 @@ function parseGenericCardCSV(csvText: string, context: CardParserContext): Parse
       };
     })
     .filter((row: ParsedCardPurchaseInput | null): row is ParsedCardPurchaseInput => Boolean(row));
-  return settleCardLines(rows, shouldIgnoreCardRow);
+  return { rows, unread, hints: cardCsvCtx };
 }
 
 function extractLinesFromPdfItems(items: TextItem[]): string[] {
@@ -751,7 +818,7 @@ function parseBanrisulBankStatementPdf(pdfText: string, bankName: string, dateCt
   return transactions;
 }
 
-function parseGenericCardPdf(pdfText: string, context: CardParserContext): ParsedCardPurchaseInput[] {
+function parseGenericCardPdf(pdfText: string, context: CardParserContext): CardRead {
   if (looksLikeNeonBankStatement(pdfText)) {
     throw new Error(
       'Esse PDF parece ser um extrato da conta digital Neon, não uma fatura do cartão. Importe em "Extrato bancário".'
@@ -765,6 +832,9 @@ function parseGenericCardPdf(pdfText: string, context: CardParserContext): Parse
     .map(cleanPdfText)
     .filter(Boolean);
 
+  const hints: StatementHints = { ...cardPdfCtx, dueDate: findDueDate(lines) };
+  const unread: StatementWarning[] = [];
+
   const regexes = [
     /^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+([-−]?\d[\d.,]+-?)$/,
     /^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+([-−]?\d[\d.,]+-?)$/,
@@ -776,10 +846,11 @@ function parseGenericCardPdf(pdfText: string, context: CardParserContext): Parse
     description: string,
     rawAmount: string
   ): ParsedCardPurchaseInput | null {
-    const parsedDate = parseDateSmart(rawDate, cardPdfCtx);
     let amount = parseCardAmount(rawAmount);
     // "- R$ 100,00" e "R$ -100,00": o menos fica no fim do que foi lido como descrição.
     if (/(?:[-−–]\s?R\$|R\$\s?[-−–])$/.test(description)) amount = -Math.abs(amount);
+    const parsedDate = cardLineDate(rawDate, description, cardPdfCtx, hints);
+    if (!parsedDate) unread.push(...unreadLine(rawDate, description.trim(), amount));
     if (!parsedDate || !description || amount === 0) return null;
 
     return {
@@ -834,15 +905,14 @@ function parseGenericCardPdf(pdfText: string, context: CardParserContext): Parse
     if (row) rows.push(row);
   }
 
-  const settled = settleCardLines(rows, shouldIgnoreCardRow);
-  if (!settled.length) {
+  if (!unread.length && !settleCardLines(rows, shouldIgnoreCardRow).length) {
     const sample = lines.slice(0, 10).join(' | ');
     throw new Error(
       `Não consegui identificar compras nesse PDF. Amostra lida: ${sample.slice(0, 220)}`
     );
   }
 
-  return settled;
+  return { rows, unread, hints };
 }
 
 const cardCsvParsers: Record<string, CardCsvParser> = {
@@ -871,19 +941,23 @@ function resolveBankPdfParser(bankName: string): BankPdfParser | undefined {
   return key ? bankPdfParsers[key] : undefined;
 }
 
-export async function parseCardStatementFile(file: File, card: CardAccount): Promise<CardPurchase[]> {
+export async function readCardStatementFile(file: File, card: CardAccount): Promise<CardStatement> {
   const extension = file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'csv';
   const context: CardParserContext = { card, fileName: file.name };
 
   if (extension === 'pdf') {
     const parser = cardPdfParsers[card.bankId] || parseGenericCardPdf;
     const pdfText = await extractPdfText(file);
-    return normalizeCardPurchases(parser(pdfText, context), card);
+    return buildStatement(parser(pdfText, context), card);
   }
 
   const parser = cardCsvParsers[card.bankId] || parseGenericCardCSV;
   const text = await file.text();
-  return normalizeCardPurchases(parser(text, context), card);
+  return buildStatement(parser(text, context), card);
+}
+
+export async function parseCardStatementFile(file: File, card: CardAccount): Promise<CardPurchase[]> {
+  return (await readCardStatementFile(file, card)).purchases;
 }
 
 export async function parseBankStatementFile(

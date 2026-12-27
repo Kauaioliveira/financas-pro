@@ -255,16 +255,20 @@ Depois de importar, a mensagem de resultado diz quantos lançamentos foram ignor
 
 As linhas com `juros`, `encargos` ou `anuidade` são descartadas. Então o total da fatura no app pode ficar **abaixo** do cobrado pelo banco. O filtro compara pedaços de texto. Por isso também descarta compras reais cujo nome contenha uma dessas palavras: `TOTALPASS` contém `total` e é descartada. IOF não é descartado.
 
-### Compra parcelada com a data original não cai na fatura atual
+### Parcelas com a data da compra original
 
-O app usa a primeira data da linha. Quando a fatura imprime a data da compra original (ex.: `15/06 APPLE PARC 03/10 20,00` numa fatura que vence em setembro), acontece uma de duas coisas:
+Quando a descrição traz o número da parcela (`PARC 03/10`, `Parcela 3/10`, `(3/10)` ou `3/10` no fim) e a data é anterior à fatura do arquivo, a parcela entra na **fatura do arquivo**. O app descobre qual é essa fatura pelo vencimento escrito no PDF, pelo período ou pelas compras à vista. Data sem ano ganha o ano a partir do número da parcela.
 
-- **a parcela vai para a fatura antiga.** Com o cartão que fecha no dia 3 e vence no dia 10, ela entra nos gastos de julho, e não de setembro. Isso ocorre quando a data tem ano, ou quando o app não encontrou o período da fatura no arquivo;
-- **a parcela é descartada sem aviso.** Isso ocorre quando a data vem sem ano (`15/06`) e o arquivo traz um período (ex.: `04/08/2026 a 03/09/2026`) que não inclui essa data.
+A pré-visualização mostra **Confira antes de confirmar** quando:
 
-Há ainda um terceiro risco. Se o banco não imprimir o número da parcela na descrição, as parcelas de meses seguintes têm cartão, data, descrição e valor iguais aos da primeira. Nesse caso, o app as ignora como repetidas.
+- não deu para saber a fatura (arquivo de vários meses, ou que não diz nada): a parcela fica na fatura da data;
+- o arquivo só tem parcelas: ela é colocada pelo número (data da compra + parcelas já passadas);
+- a mesma compra aparece em duas parcelas (parcela futura impressa junto, ou antecipação): a menor fica na fatura do arquivo e as outras vão para as seguintes;
+- uma linha tem data que o app não entende: ela **não entra**.
 
-**Como perceber:** na pré-visualização, confira se as compras parceladas aparecem e a coluna **Entra nos gastos de** de cada uma.
+Parcela que uma versão anterior gravou na fatura antiga não é movida: exclua a compra e importe de novo.
+
+Se o banco não imprimir o número da parcela na descrição, o app não tem como reconhecê-la. Ela fica na fatura da data e, no mês seguinte, é ignorada como repetida.
 
 ### Editar fechamento ou vencimento não reorganiza compras já importadas
 

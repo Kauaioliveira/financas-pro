@@ -78,6 +78,8 @@ export function mergeImportedTransactions(
 export interface CardImportMergeResult extends ImportMergeResult<CardPurchase> {
   /** Estornos do arquivo que o cofre já guarda como compra, de uma leitura antiga. */
   heldRefunds?: CardPurchase[];
+  /** Parcelas do arquivo já gravadas em outra fatura, de uma leitura antiga. */
+  misplaced?: CardPurchase[];
 }
 
 /**
@@ -112,5 +114,17 @@ export function mergeImportedCardPurchases(
     }
   }
 
-  return heldRefunds.length > 0 ? { added: kept, skipped, heldRefunds } : { added: kept, skipped };
+  const invoiceKey = (item: CardPurchase) => `${cardPurchaseKey(item)}|${item.cycleMonth}`;
+  const stored = new Set(existing.map(cardPurchaseKey));
+  const sameInvoice = new Set(existing.map(invoiceKey));
+  const misplaced = skipped.filter(
+    item => item.installmentShift && stored.has(cardPurchaseKey(item)) && !sameInvoice.has(invoiceKey(item)),
+  );
+
+  return {
+    added: kept,
+    skipped,
+    ...(heldRefunds.length > 0 ? { heldRefunds } : {}),
+    ...(misplaced.length > 0 ? { misplaced } : {}),
+  };
 }

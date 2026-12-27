@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 import type { CardPurchase, Transaction } from '../types';
-import type { BankStatementParseMeta } from '../utils/parser';
+import type { BankStatementParseMeta, StatementWarning } from '../utils/parser';
 
 export interface ImportDraft {
   preview: Transaction[];
@@ -11,6 +11,8 @@ export interface ImportDraft {
 export interface CardImportDraft {
   cardId: string;
   preview: CardPurchase[];
+  /** Linhas que ficaram de fora ou cuja fatura a pessoa precisa conferir. */
+  warnings: StatementWarning[];
   fileName: string;
   /** Referência ao arquivo escolhido, para reler se o usuário trocar de cartão. */
   file: File;
