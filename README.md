@@ -189,7 +189,6 @@ Regras completas, exemplos com datas e o que fazer quando um lançamento cai no 
 - **Editar fechamento ou vencimento** não move compras já importadas para outra fatura.
 - **Duas compras diferentes** com cartão, data, descrição e valor iguais, vindas de arquivos diferentes, viram uma só.
 - **No extrato**, uma compra no débito descrita só como "cartão" (sem "débito") é tratada como Crédito e sai dos gastos.
-- **Compras de cartão importadas não podem ser excluídas** individualmente. A única forma de desfazer é **Resetar dados**, que apaga tudo.
 
 Detalhes, como perceber cada caso e contornos: [`docs/IMPORTACAO-E-CALCULOS.md#5-limitações-conhecidas`](docs/IMPORTACAO-E-CALCULOS.md#5-limitações-conhecidas).
 

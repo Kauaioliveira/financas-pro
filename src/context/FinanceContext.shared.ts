@@ -9,6 +9,7 @@ import type {
   CardPurchase,
   CategoryBudget,
   CategoryRule,
+  Deletion,
   ExpenseBreakdown,
   ExpenseBreakdownItem,
   MonthSummary,
@@ -34,6 +35,10 @@ export interface FinanceContextType {
   addTransactions: (newTransactions: Transaction[]) => ImportMergeResult;
   addCardAccount: (card: CardAccount) => void;
   updateCardAccount: (card: CardAccount) => void;
+  /** Exclui uma compra de cartão. Ela não volta na fusão entre aparelhos nem na sincronização. */
+  removeCardPurchase: (purchaseId: string) => void;
+  /** Exclui o cartão com as compras e faturas dele. */
+  removeCard: (cardId: string) => void;
   removeTransaction: (id: string) => void;
   updateTransaction: (transaction: Transaction) => void;
   addCardPurchases: (purchases: CardPurchase[]) => CardImportMergeResult;
@@ -46,6 +51,8 @@ export interface FinanceContextType {
   bankLinks: BankLink[];
   /** Faturas oficiais trazidas do banco. */
   bankBills: BankBill[];
+  /** Compras e cartões excluídos. */
+  deletions: Deletion[];
   /** Grava de uma vez o que foi lido do banco, menos os itens desmarcados. */
   applyBankSync: (input: BankSyncInput, unchecked: ReadonlySet<string>) => BankSyncSummary;
   clearAll: () => void;

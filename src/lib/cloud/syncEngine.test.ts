@@ -221,6 +221,7 @@ describe('sync: three-way merge between devices', () => {
       budgets: [],
       bank_links: [],
       bank_bills: [],
+      deletions: [],
       ...data,
     };
   }

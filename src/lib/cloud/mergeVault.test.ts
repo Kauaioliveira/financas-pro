@@ -170,6 +170,7 @@ describe('mergeVaults: every collection', () => {
       budgets: [],
       bank_links: [],
       bank_bills: [],
+      deletions: [],
     });
     expect(merged.conflicts).toBe(0);
   });
@@ -214,7 +215,7 @@ describe('mergeVaults: every collection', () => {
 
   it('always answers with every collection, even for an empty vault', () => {
     const merged = mergeVaults({}, {}, {})!;
-    expect(merged.data).toEqual({ transactions: [], cards: [], card_purchases: [], invoices: [], rules: [], budgets: [], bank_links: [], bank_bills: [] });
+    expect(merged.data).toEqual({ transactions: [], cards: [], card_purchases: [], invoices: [], rules: [], budgets: [], bank_links: [], bank_bills: [], deletions: [] });
   });
 
   it('merges a key the app does not know yet, keeping the local side on a conflict', () => {

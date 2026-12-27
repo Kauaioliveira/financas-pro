@@ -78,6 +78,15 @@ Na lista **Faturas do ciclo** (aba **Cartão de Crédito**), abra a fatura e cli
 - tira o total dela de **Faturas pendentes**;
 - **não** altera os gastos do mês de vencimento.
 
+### Excluir compra ou cartão
+
+Na aba **Cartão de Crédito**, a lixeira de cada compra (dentro da fatura aberta na lista) e a de cada cartão pedem confirmação. Faturas e totais são recalculados na hora, inclusive os de meses passados.
+
+- A compra excluída pode voltar **importando o arquivo de novo** ou restaurando um backup. Não volta pela sincronização com o banco nem pela fusão entre aparelhos.
+- Excluir o cartão leva as compras e faturas dele. A conta do banco que o alimentava passa a **Não trazer** (mude em **Rever contas**).
+- O pagamento da fatura que está no extrato continua marcado como **Pagamento de Fatura**, fora dos gastos.
+- Em fatura com total informado pelo banco, excluir uma compra não muda o total: a diferença passa para **Ajustes da fatura**.
+
 ---
 
 ## 2. Extrato bancário
@@ -336,6 +345,8 @@ O leitor de fatura procura colunas (CSV) ou linhas (PDF) com data, descrição e
 | Entradas, saídas, faturas e total de gastos | `src/context/FinanceContext.tsx` | `getMonthSummary` |
 | Tipo do lançamento e pagamento de fatura | `src/utils/categorize.ts` | `categorizeTransaction`, `isInvoicePaymentTransaction` |
 | Sugestões da IA: o que sai e o que muda ao confirmar | `src/lib/ai/mask.ts`, `src/lib/ai/review.ts` | `prepareDescription`, `buildCandidates`, `applyReview` |
+| Exclusão de compra e cartão | `src/utils/cardDeletion.ts` | `removeCardPurchase`, `removeCard`, `applyDeletions` |
+| Parcela com a data original | `src/utils/installments.ts` | `placeInstallments` |
 | Repetidos | `src/utils/importMerge.ts` | `transactionKey`, `cardPurchaseKey`, `mergeImported` |
 | Leitura de fatura (CSV/PDF) e linhas descartadas | `src/utils/parser.ts` | `parseGenericCardCSV`, `parseGenericCardPdf`, `shouldIgnoreCardRow` |
 | Leitura de extrato | `src/utils/parser.ts` | `parseBankStatementFile`, `parseCSV`, `parseOFX` |

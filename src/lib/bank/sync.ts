@@ -11,6 +11,7 @@ import type {
   CardAccount,
   CardPurchase,
   CategoryRule,
+  Deletion,
   Transaction,
 } from '../../types';
 import { categorizeTransaction, guessCategory, isInvoicePaymentTransaction } from '../../utils/categorize';
@@ -78,6 +79,8 @@ export interface BankSyncData {
   rules: CategoryRule[];
   links: BankLink[];
   bills: BankBill[];
+  /** Removed by the person: does not come back even with a new id from the bank. */
+  deletions?: Deletion[];
 }
 
 // --- What will change -----------------------------------------------------
@@ -411,6 +414,30 @@ function reconcile<T extends SyncedItem>(
   return { pairs, added: merged.added };
 }
 
+// --- Removed by the person ------------------------------------------------
+
+/**
+ * The bank may send a removed purchase under a new id (reconnected account, or one that came
+ * from a file). Each removal holds back one new purchase with the same content. The ones
+ * already held back by their id do not count twice.
+ */
+function withoutRemoved(
+  added: CardPurchase[],
+  deletions: Deletion[],
+  ignored: CardPurchase[],
+): CardPurchase[] {
+  const left = new Map<string, number>();
+  const count = (key: string, amount: number) => left.set(key, (left.get(key) ?? 0) + amount);
+  for (const { key } of deletions) if (key) count(key, 1);
+  for (const purchase of ignored) count(cardPurchaseKey(purchase), -1);
+  return added.filter(purchase => {
+    const key = cardPurchaseKey(purchase);
+    if ((left.get(key) ?? 0) <= 0) return true;
+    count(key, -1);
+    return false;
+  });
+}
+
 // --- The plan -------------------------------------------------------------
 
 /** What was deleted meanwhile stays deleted, even if the choice was made before. */
@@ -542,7 +569,11 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
           plan.updated += 1;
         }
       }
-      plan.newPurchases = added;
+      const ignored = purchases
+        .filter(entry => link.ignoredIds.includes(entry.id) && !knownPurchases.has(entry.id))
+        .map(entry => buildPurchase(entry, link, card, data.rules));
+      plan.newPurchases = withoutRemoved(added, data.deletions ?? [], ignored);
+      plan.skipped.ignored += added.length - plan.newPurchases.length;
 
       const gone = data.purchases.filter(
         purchase =>
@@ -694,6 +725,7 @@ export function commitBankSync(
       rules: data.rules,
       links,
       bills: plan.data.bills,
+      ...(data.deletions ? { deletions: data.deletions } : {}),
     },
     summary: {
       transactions: newTransactions.length,

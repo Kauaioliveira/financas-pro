@@ -1,3 +1,4 @@
+import { applyDeletions } from '../../utils/cardDeletion';
 import type { VaultData } from '../vault';
 
 /**
@@ -17,10 +18,12 @@ import type { VaultData } from '../vault';
  * `invoices` only merge the `paid` flag: every other field is derived from the purchases.
  * `bank_links` follow the rules above, but the ignored ids of both sides are always kept: an
  * item deleted on one device must not come back from the bank on the other.
+ * `deletions` are the exception to "the edit stays": a purchase or card removed by the person
+ * leaves even if the other device edited it or added purchases to it.
  */
 
 /** Merged record by record, by id. */
-const ID_COLLECTIONS = ['transactions', 'cards', 'card_purchases', 'rules', 'budgets', 'bank_bills'] as const;
+const ID_COLLECTIONS = ['transactions', 'cards', 'card_purchases', 'rules', 'budgets', 'bank_bills', 'deletions'] as const;
 const BANK_LINKS = 'bank_links';
 const INVOICES = 'invoices';
 
@@ -206,7 +209,7 @@ export function mergeVaults(base: VaultData, local: VaultData, remote: VaultData
     if (value !== undefined) data[key] = value;
   }
 
-  return { data, conflicts };
+  return { data: applyDeletions(data), conflicts };
 }
 
 /** Notice shown after an automatic merge. */

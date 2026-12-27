@@ -25,6 +25,7 @@ const backupSchema = z.object({
   budgets: z.array(z.unknown()).optional(),
   bankLinks: z.array(z.unknown()).optional(),
   bankBills: z.array(z.unknown()).optional(),
+  deletions: z.array(z.unknown()).optional(),
   exportDate: z.string().default(() => new Date().toISOString()),
 }).passthrough();
 
@@ -208,6 +209,7 @@ export function backupToVaultData(data: BackupData): Record<string, unknown> {
     budgets: data.budgets ?? [],
     bank_links: data.bankLinks ?? [],
     bank_bills: data.bankBills ?? [],
+    deletions: data.deletions ?? [],
   };
 }
 

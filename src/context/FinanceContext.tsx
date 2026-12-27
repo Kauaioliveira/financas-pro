@@ -10,6 +10,7 @@ import type {
   CardPurchase,
   CategoryBudget,
   CategoryRule,
+  Deletion,
   ExpenseBreakdown,
   MonthSummary,
   MonthComparisonSummary,
@@ -35,6 +36,8 @@ import {
 } from '../utils/credit';
 import { adjustmentEntries, createExpenseBreakdown, purchaseEntries, sumEntries } from '../utils/breakdown';
 import { FinanceContext } from './FinanceContext.shared';
+import { removeCard as removeCardData, removeCardPurchase as removeCardPurchaseData } from '../utils/cardDeletion';
+import type { CardData } from '../utils/cardDeletion';
 import { budgetId } from '../utils/budget';
 import { applyReview } from '../lib/ai/review';
 import type { ReviewRow } from '../lib/ai/review';
@@ -130,6 +133,7 @@ export function FinanceProvider({
   const [budgets, setBudgets] = useState<CategoryBudget[]>([]);
   const [bankLinks, setBankLinks] = useState<BankLink[]>([]);
   const [bankBills, setBankBills] = useState<BankBill[]>([]);
+  const [deletions, setDeletions] = useState<Deletion[]>([]);
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [saver] = useState(() => createVaultSaver(store));
@@ -154,6 +158,7 @@ export function FinanceProvider({
     // que o backup não tem, e a próxima sincronização deixaria um buraco.
     setBankLinks(safeArray(backupShape ? data.bankLinks : data.bank_links));
     setBankBills(safeArray(backupShape ? data.bankBills : data.bank_bills));
+    setDeletions(safeArray(data.deletions));
   }, []);
 
   // Load the vault once per mount (or per explicit retry). A new store for the same
@@ -227,6 +232,7 @@ export function FinanceProvider({
       budgets,
       bank_links: bankLinks,
       bank_bills: bankBills,
+      deletions,
     });
   }, [
     loaded,
@@ -240,6 +246,7 @@ export function FinanceProvider({
     budgets,
     bankLinks,
     bankBills,
+    deletions,
   ]);
 
   // Pending edits are written, not dropped: when the page is hidden and when the
@@ -304,6 +311,37 @@ export function FinanceProvider({
         .sort((a, b) => a.name.localeCompare(b.name))
     );
   }, []);
+
+  const applyCardData = useCallback((next: CardData) => {
+    setCardAccounts(next.cards);
+    setStoredCardPurchases(next.purchases);
+    setStoredInvoices(next.invoices);
+    setBankBills(next.bills);
+    setBankLinks(next.links);
+    setDeletions(next.deletions);
+  }, []);
+
+  const cardData = useCallback(
+    (): CardData => ({
+      cards: cardAccounts,
+      purchases: storedCardPurchases,
+      invoices: storedInvoices,
+      bills: bankBills,
+      links: bankLinks,
+      deletions,
+    }),
+    [cardAccounts, storedCardPurchases, storedInvoices, bankBills, bankLinks, deletions]
+  );
+
+  const removeCardPurchase = useCallback(
+    (purchaseId: string) => applyCardData(removeCardPurchaseData(cardData(), purchaseId)),
+    [applyCardData, cardData]
+  );
+
+  const removeCard = useCallback(
+    (cardId: string) => applyCardData(removeCardData(cardData(), cardId)),
+    [applyCardData, cardData]
+  );
 
   const addCardPurchases = useCallback(
     (incomingPurchases: CardPurchase[]): CardImportMergeResult => {
@@ -385,6 +423,7 @@ export function FinanceProvider({
           rules,
           links: bankLinks,
           bills: bankBills,
+          deletions,
         },
         input,
         unchecked
@@ -396,7 +435,7 @@ export function FinanceProvider({
       setBankBills(result.data.bills);
       return result.summary;
     },
-    [transactions, storedCardPurchases, cardAccounts, rules, bankLinks, bankBills]
+    [transactions, storedCardPurchases, cardAccounts, rules, bankLinks, bankBills, deletions]
   );
 
   const clearAll = useCallback(() => {
@@ -408,6 +447,7 @@ export function FinanceProvider({
     setBudgets([]);
     setBankLinks([]);
     setBankBills([]);
+    setDeletions([]);
   }, []);
 
   const setBudget = useCallback((category: string, limit: number | null) => {
@@ -431,9 +471,10 @@ export function FinanceProvider({
       budgets,
       bankLinks,
       bankBills,
+      deletions,
       exportDate: new Date().toISOString(),
     }, null, 2);
-  }, [transactions, cardAccounts, storedCardPurchases, storedInvoices, rules, budgets, bankLinks, bankBills]);
+  }, [transactions, cardAccounts, storedCardPurchases, storedInvoices, rules, budgets, bankLinks, bankBills, deletions]);
 
   const importFinanceBackup = useCallback((jsonString: string) => {
     applyData(JSON.parse(jsonString), true);
@@ -641,6 +682,8 @@ export function FinanceProvider({
         addTransactions,
         addCardAccount,
         updateCardAccount,
+        removeCardPurchase,
+        removeCard,
         removeTransaction,
         updateTransaction,
         addCardPurchases,
@@ -650,6 +693,7 @@ export function FinanceProvider({
         applyCategoryReview,
         bankLinks,
         bankBills,
+        deletions,
         applyBankSync,
         clearAll,
         exportFinanceBackup,

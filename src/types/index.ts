@@ -131,6 +131,14 @@ export interface BankBill {
   payments: BankPayment[];
 }
 
+/** Mark of a purchase or card removed by the person, so no merge or sync brings it back. */
+export interface Deletion {
+  /** "card:<id>" or "purchase:<id>". */
+  id: string;
+  /** Content of a removed purchase (cardPurchaseKey). */
+  key?: string;
+}
+
 export interface MonthSummary {
   month: string;
   totalDebito: number;

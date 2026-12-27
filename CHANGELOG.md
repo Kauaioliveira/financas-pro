@@ -4,6 +4,10 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Excluir compra de cartão e excluir cartão**, pela lixeira na aba **Cartão de Crédito**, com confirmação. Faturas e totais são recalculados. O excluído não volta na fusão entre aparelhos, mesmo que o outro tenha editado, nem na próxima sincronização com o banco, e o backup guarda a exclusão.
+
 ### Corrigido
 
 - **Parcela com a data da compra original** ia para a fatura do mês da compra, ou sumia sem aviso quando vinha sem ano. Agora ela entra na fatura do arquivo (achada pelo vencimento, pelo período ou pelas compras à vista). O que não dá para saber aparece em **Confira antes de confirmar**, inclusive linha com data ilegível. O que já estava gravado não é movido: o app avisa.

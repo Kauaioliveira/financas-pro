@@ -85,7 +85,8 @@ function summaryText(summary: BankSyncSummary): string {
 export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
   const { provider } = useAuth();
   const bank = provider.bank;
-  const { transactions, cardPurchases, cardAccounts, rules, bankLinks, bankBills, applyBankSync } = useFinance();
+  const { transactions, cardPurchases, cardAccounts, rules, bankLinks, bankBills, deletions, applyBankSync } =
+    useFinance();
   const titleId = useId();
   const [status, setStatus] = useState<BankStatus | 'offline' | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -105,8 +106,16 @@ export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
   }, [bank, attempt]);
 
   const vault = useMemo(
-    () => ({ transactions, purchases: cardPurchases, cards: cardAccounts, rules, links: bankLinks, bills: bankBills }),
-    [transactions, cardPurchases, cardAccounts, rules, bankLinks, bankBills],
+    () => ({
+      transactions,
+      purchases: cardPurchases,
+      cards: cardAccounts,
+      rules,
+      links: bankLinks,
+      bills: bankBills,
+      deletions,
+    }),
+    [transactions, cardPurchases, cardAccounts, rules, bankLinks, bankBills, deletions],
   );
   const previewInput = step.name === 'preview' ? step.input : null;
   const plan = useMemo(() => (previewInput ? planBankSync(vault, previewInput) : null), [vault, previewInput]);
