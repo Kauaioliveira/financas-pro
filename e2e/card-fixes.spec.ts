@@ -89,3 +89,26 @@ test('fatura com estorno e parcela antiga: importar, mudar o fechamento e exclui
 
   expect(problems).toEqual([]);
 });
+
+test('escolher cartão na importação abre a janela por cima da tela', async ({ page }) => {
+  await page.goto('/');
+  await register(page);
+  await page.getByRole('button', { name: /cartão de crédito/i }).first().click();
+
+  for (const name of ['Cartão Azul', 'Cartão Verde']) {
+    await page.getByRole('button', { name: 'Novo cartão' }).click();
+    await page.getByPlaceholder('Ex: Neon principal').fill(name);
+    await page.getByLabel('Dia de fechamento').fill('3');
+    await page.getByLabel('Dia de vencimento').fill('10');
+    await page.getByRole('button', { name: 'Salvar cartão' }).click();
+  }
+
+  await page.getByRole('button', { name: 'Importar fatura' }).click();
+  await page.getByRole('button', { name: /^(trocar|escolher cartão)$/i }).click();
+
+  // A camada da janela precisa cobrir a tela inteira, e não só o painel de importação.
+  const layer = page.getByRole('dialog', { name: 'Escolher cartão' }).locator('..');
+  const box = await layer.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(box).toMatchObject({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+});

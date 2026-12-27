@@ -653,17 +653,16 @@ export function CardStatementImport({
           </div>
         </div>
       )}
-
-      <CardPickerModal
-        open={isPickerOpen}
-        onClose={() => setIsPickerOpen(false)}
-        cards={cardAccounts}
-        selectedId={selectedCard?.id ?? null}
-        onSelect={handleSelectCard}
-      />
     </section>
 
-    {/* Fora do painel: o desfoque dele prenderia o "fixed" da janela dentro da seção. */}
+    {/* Fora do painel: o desfoque dele prenderia o "fixed" das janelas dentro da seção. */}
+    <CardPickerModal
+      open={isPickerOpen}
+      onClose={() => setIsPickerOpen(false)}
+      cards={cardAccounts}
+      selectedId={selectedCard?.id ?? null}
+      onSelect={handleSelectCard}
+    />
     {cardEditor && (
       <CardAccountModal
         key={cardEditor.card?.id || 'new-card'}
