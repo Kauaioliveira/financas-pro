@@ -78,6 +78,14 @@ Na lista **Faturas do ciclo** (aba **Cartão de Crédito**), abra a fatura e cli
 - tira o total dela de **Faturas pendentes**;
 - **não** altera os gastos do mês de vencimento.
 
+### Mudar o fechamento ou o vencimento
+
+Ao salvar dias novos, as compras já gravadas vão para as faturas desses dias. Antes, o app mostra quantas mudam e o valor de cada fatura afetada.
+
+- **Faturas pagas** ficam como estavam: compras, valor e datas. Uma compra que entraria ou sairia de uma fatura paga fica onde está. Para reorganizar tudo, marque **Reorganizar também as faturas pagas**. Ao marcar uma fatura guardada como pendente, as compras voltam a seguir os dias do cartão.
+- **Fatura informada pelo banco** mantém total e datas, e continua paga se estava. A diferença até a soma das compras aparece em **Ajustes da fatura**.
+- Voltar aos dias anteriores reorganiza de novo pela data de cada compra.
+
 ### Excluir compra ou cartão
 
 Na aba **Cartão de Crédito**, a lixeira de cada compra (dentro da fatura aberta na lista) e a de cada cartão pedem confirmação. Faturas e totais são recalculados na hora, inclusive os de meses passados.
@@ -279,18 +287,6 @@ Parcela que uma versão anterior gravou na fatura antiga não é movida: exclua 
 
 Se o banco não imprimir o número da parcela na descrição, o app não tem como reconhecê-la. Ela fica na fatura da data e, no mês seguinte, é ignorada como repetida.
 
-### Editar fechamento ou vencimento não reorganiza compras já importadas
-
-Cada compra guarda a fatura em que caiu no momento da importação. Se você muda os dias do cartão depois:
-
-- as compras já salvas **continuam na mesma fatura**;
-- as datas de fechamento e vencimento dessa fatura passam a usar os dias novos, e o mês em que o total conta pode mudar;
-- o mês usado para **Compras abertas** e em "cai em …" (lista **Compras futuras**) continua o calculado com os dias antigos. Por isso os dois números podem ficar desencontrados.
-
-Reimportar o arquivo não corrige, porque as compras são reconhecidas como repetidas. Configure os dias corretos **antes** da primeira importação. Se precisar corrigir, a saída hoje é **Resetar dados** e importar de novo — exportando um backup antes, como descrito acima.
-
-A pré-visualização aberta é uma exceção: editar o cartão com ela aberta recalcula as faturas antes de confirmar.
-
 ### Duas compras diferentes podem ser tratadas como uma
 
 A regra de repetidos da fatura não considera o arquivo de origem. Duas compras realmente diferentes com mesmo cartão, data, descrição e valor, vindas de **arquivos diferentes**, viram uma só: a do segundo arquivo é ignorada. Dentro de um mesmo arquivo isso não acontece. A lista de compras ignoradas, mostrada depois da importação, permite conferir.
@@ -345,6 +341,7 @@ O leitor de fatura procura colunas (CSV) ou linhas (PDF) com data, descrição e
 | Entradas, saídas, faturas e total de gastos | `src/context/FinanceContext.tsx` | `getMonthSummary` |
 | Tipo do lançamento e pagamento de fatura | `src/utils/categorize.ts` | `categorizeTransaction`, `isInvoicePaymentTransaction` |
 | Sugestões da IA: o que sai e o que muda ao confirmar | `src/lib/ai/mask.ts`, `src/lib/ai/review.ts` | `prepareDescription`, `buildCandidates`, `applyReview` |
+| Reorganização ao mudar os dias do cartão | `src/utils/reallocate.ts` | `reallocateCard` |
 | Exclusão de compra e cartão | `src/utils/cardDeletion.ts` | `removeCardPurchase`, `removeCard`, `applyDeletions` |
 | Parcela com a data original | `src/utils/installments.ts` | `placeInstallments` |
 | Repetidos | `src/utils/importMerge.ts` | `transactionKey`, `cardPurchaseKey`, `mergeImported` |

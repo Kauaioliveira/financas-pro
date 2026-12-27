@@ -87,8 +87,8 @@ export function CreditCardView() {
     setEditorOpen(true);
   }
 
-  function handleSaveCard(card: CardAccount) {
-    if (editingCard) updateCardAccount(card);
+  function handleSaveCard(card: CardAccount, options?: { includePaid?: boolean }) {
+    if (editingCard) updateCardAccount(card, options);
     else addCardAccount(card);
   }
 
@@ -413,6 +413,12 @@ export function CreditCardView() {
                             {invoice.purchases.length} compra{invoice.purchases.length !== 1 ? 's' : ''}
                           </div>
                         </div>
+                        {invoice.keptDates && (
+                          <p className="mt-3 text-xs leading-5 text-slate-400">
+                            Mantida como foi paga, com as datas de antes da mudança no cartão. Ao marcar como pendente,
+                            as compras voltam a seguir os dias do cartão.
+                          </p>
+                        )}
 
                         <div className="mt-4 grid gap-3">
                           {invoice.purchases.map(purchase => (

@@ -178,8 +178,8 @@ export function CardStatementImport({
     void handleFile(file, card);
   }
 
-  function handleSaveCard(card: CardAccount) {
-    if (cardEditor?.card) updateCardAccount(card);
+  function handleSaveCard(card: CardAccount, options?: { includePaid?: boolean }) {
+    if (cardEditor?.card) updateCardAccount(card, options);
     else addCardAccount(card);
     setSelectedCardId(card.id);
     setError(null);

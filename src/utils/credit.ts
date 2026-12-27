@@ -140,7 +140,7 @@ export function recalculateInvoices(
   bills: BankBill[] = []
 ): CardInvoice[] {
   const cardMap = new Map(cards.map(card => [card.id, card]));
-  const paidStatus = new Map(existingInvoices.map(invoice => [invoice.id, invoice.paid]));
+  const storedById = new Map(existingInvoices.map(invoice => [invoice.id, invoice]));
   const invoiceMap = new Map<string, CardPurchase[]>();
 
   for (const purchase of purchases) {
@@ -159,11 +159,14 @@ export function recalculateInvoices(
       if (!card) return null;
 
       const bill = officialBills.get(key);
-      const closeDate = bill?.closeDate ?? getInvoiceCloseDate(cycleMonth, card.closingDay);
-      const dueDate = bill?.dueDate ?? getInvoiceDueDate(cycleMonth, card.closingDay, card.dueDay);
-      const purchasesTotal = invoicePurchases.reduce((sum, purchase) => sum + purchaseValue(purchase), 0);
       const invoiceId = `${card.id}:${cycleMonth}`;
-      const paid = paidStatus.get(invoiceId) || false;
+      const stored = storedById.get(invoiceId);
+      const paid = stored?.paid || false;
+      // Fatura paga guarda as datas que tinha quando os dias do cartão mudaram.
+      const kept = paid && !bill ? stored?.keptDates : undefined;
+      const closeDate = bill?.closeDate ?? kept?.closeDate ?? getInvoiceCloseDate(cycleMonth, card.closingDay);
+      const dueDate = bill?.dueDate ?? kept?.dueDate ?? getInvoiceDueDate(cycleMonth, card.closingDay, card.dueDay);
+      const purchasesTotal = invoicePurchases.reduce((sum, purchase) => sum + purchaseValue(purchase), 0);
 
       const invoice: CardInvoice = {
         id: invoiceId,
@@ -181,6 +184,7 @@ export function recalculateInvoices(
         paid,
         status: 'aberta',
       };
+      if (kept) invoice.keptDates = kept;
       if (bill) {
         // Fatura com crédito a favor não é gasto negativo: o banco já abate o crédito da próxima.
         invoice.total = Math.max(0, bill.total);
@@ -201,7 +205,7 @@ export function recalculateInvoices(
  * Leva o status da fatura para cada compra dela, pela chave `cartao:ciclo`.
  * É o que faz "Compras em aberto" parar de contar o que já foi pago: compra
  * sem fatura correspondente (cartão que não existe mais) continua aberta.
- * Se a fatura é oficial, a compra também segue o mês do vencimento oficial.
+ * Se a fatura é oficial, ou paga com datas guardadas, a compra segue o mês dela.
  */
 export function applyPurchaseStatuses(
   purchases: CardPurchase[],
@@ -213,7 +217,7 @@ export function applyPurchaseStatuses(
     return {
       ...purchase,
       status: invoice?.status || 'aberta',
-      paymentMonth: invoice?.official ? invoice.paymentMonth : purchase.paymentMonth,
+      paymentMonth: invoice?.official || invoice?.keptDates ? invoice.paymentMonth : purchase.paymentMonth,
     };
   });
 }

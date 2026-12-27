@@ -15,7 +15,8 @@ import type { VaultData } from '../vault';
  * - deleted on one side, edited on the other: the edit stays;
  * - edited on both sides: the local one stays.
  *
- * `invoices` only merge the `paid` flag: every other field is derived from the purchases.
+ * `invoices` only merge the `paid` flag and the kept dates of a paid invoice: every other
+ * field is derived from the purchases.
  * `bank_links` follow the rules above, but the ignored ids of both sides are always kept: an
  * item deleted on one device must not come back from the bank on the other.
  * `deletions` are the exception to "the edit stays": a purchase or card removed by the person
@@ -114,7 +115,7 @@ function decideRecord(
   return { value: local, conflict: true };
 }
 
-/** Same existence rules, but the only field compared and merged is `paid`. */
+/** Same existence rules, but only `paid` and `keptDates` are compared and merged. */
 function decideInvoice(
   base: VaultRecord | undefined,
   local: VaultRecord | undefined,
@@ -131,8 +132,11 @@ function decideInvoice(
     if (localChanged && remoteChanged && !same(local.paid, remote.paid)) {
       return { value: local, conflict: true };
     }
-    const paid = localChanged ? local.paid : remote.paid;
-    return { value: { ...local, paid }, conflict: false };
+    const value: VaultRecord = { ...local, paid: localChanged ? local.paid : remote.paid };
+    const keptDates = same(local.keptDates, base.keptDates) ? remote.keptDates : local.keptDates;
+    if (keptDates === undefined) delete value.keptDates;
+    else value.keptDates = keptDates;
+    return { value, conflict: false };
   }
 
   const kept = local ?? remote!;

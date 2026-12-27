@@ -88,6 +88,8 @@ export interface CardInvoice {
   official?: true;
   /** Official total minus the purchases: charges, previous balance or what was not imported. */
   adjustment?: number;
+  /** Paid invoice that keeps the dates it had when the card's days changed. */
+  keptDates?: { closeDate: string; dueDate: string };
 }
 
 /** Payment of an invoice, as seen on the card side. */

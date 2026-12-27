@@ -18,6 +18,7 @@ import type {
 } from '../types';
 import type { CardImportMergeResult, ImportMergeResult } from '../utils/importMerge';
 import type { ReviewResult, ReviewRow } from '../lib/ai/review';
+import type { Reallocation } from '../utils/reallocate';
 import type { BankSyncInput, BankSyncSummary } from '../lib/bank/sync';
 
 export interface FinanceContextType {
@@ -34,7 +35,10 @@ export interface FinanceContextType {
   getMonthCategoryTotals: (month: string) => ExpenseBreakdownItem[];
   addTransactions: (newTransactions: Transaction[]) => ImportMergeResult;
   addCardAccount: (card: CardAccount) => void;
-  updateCardAccount: (card: CardAccount) => void;
+  /** Mudar fechamento ou vencimento reorganiza as compras; as faturas pagas só se pedido. */
+  updateCardAccount: (card: CardAccount, options?: { includePaid?: boolean }) => void;
+  /** O que mudaria nas faturas com os dias novos do cartão, sem gravar. */
+  previewCardUpdate: (card: CardAccount, options?: { includePaid?: boolean }) => Reallocation;
   /** Exclui uma compra de cartão. Ela não volta na fusão entre aparelhos nem na sincronização. */
   removeCardPurchase: (purchaseId: string) => void;
   /** Exclui o cartão com as compras e faturas dele. */

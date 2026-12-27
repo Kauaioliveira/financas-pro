@@ -38,6 +38,7 @@ import { adjustmentEntries, createExpenseBreakdown, purchaseEntries, sumEntries 
 import { FinanceContext } from './FinanceContext.shared';
 import { removeCard as removeCardData, removeCardPurchase as removeCardPurchaseData } from '../utils/cardDeletion';
 import type { CardData } from '../utils/cardDeletion';
+import { changesDays, reallocateCard } from '../utils/reallocate';
 import { budgetId } from '../utils/budget';
 import { applyReview } from '../lib/ai/review';
 import type { ReviewRow } from '../lib/ai/review';
@@ -304,13 +305,32 @@ export function FinanceProvider({
     });
   }, []);
 
-  const updateCardAccount = useCallback((card: CardAccount) => {
-    setCardAccounts(prev =>
-      prev
-        .map(existing => (existing.id === card.id ? card : existing))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    );
-  }, []);
+  const previewCardUpdate = useCallback(
+    (card: CardAccount, options?: { includePaid?: boolean }) =>
+      reallocateCard(
+        { cards: cardAccounts, purchases: storedCardPurchases, invoices: storedInvoices, bills: bankBills },
+        card,
+        options
+      ),
+    [cardAccounts, storedCardPurchases, storedInvoices, bankBills]
+  );
+
+  const updateCardAccount = useCallback(
+    (card: CardAccount, options?: { includePaid?: boolean }) => {
+      const previous = cardAccounts.find(existing => existing.id === card.id);
+      if (previous && changesDays(previous, card)) {
+        const next = previewCardUpdate(card, options);
+        setStoredCardPurchases(next.purchases);
+        setStoredInvoices(next.invoices);
+      }
+      setCardAccounts(prev =>
+        prev
+          .map(existing => (existing.id === card.id ? card : existing))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      );
+    },
+    [cardAccounts, previewCardUpdate]
+  );
 
   const applyCardData = useCallback((next: CardData) => {
     setCardAccounts(next.cards);
@@ -358,14 +378,24 @@ export function FinanceProvider({
   );
 
   const markInvoicePaid = useCallback((invoiceId: string, paid: boolean) => {
-    setStoredInvoices(prev => {
-      const sourceInvoice = cardInvoices.find(invoice => invoice.id === invoiceId);
-      if (!sourceInvoice) return prev;
-      const nextInvoice = { ...sourceInvoice, paid };
-      nextInvoice.status = getInvoiceStatus(nextInvoice);
-      return [...prev.filter(invoice => invoice.id !== invoiceId), nextInvoice];
-    });
-  }, [cardInvoices]);
+    const sourceInvoice = cardInvoices.find(invoice => invoice.id === invoiceId);
+    if (!sourceInvoice) return;
+    const nextInvoice = { ...sourceInvoice, paid };
+    nextInvoice.status = getInvoiceStatus(nextInvoice);
+    const invoices = [...storedInvoices.filter(invoice => invoice.id !== invoiceId), nextInvoice];
+    const card = cardAccounts.find(item => item.id === sourceInvoice.cardId);
+    // Desmarcada, a fatura que guardava datas volta a seguir os dias do cartão, com as compras.
+    if (!paid && sourceInvoice.keptDates && card) {
+      const next = reallocateCard(
+        { cards: cardAccounts, purchases: storedCardPurchases, invoices, bills: bankBills },
+        card
+      );
+      setStoredCardPurchases(next.purchases);
+      setStoredInvoices(next.invoices);
+      return;
+    }
+    setStoredInvoices(invoices);
+  }, [cardInvoices, storedInvoices, cardAccounts, storedCardPurchases, bankBills]);
 
   const removeTransaction = useCallback((id: string) => {
     setTransactions(prev => prev.filter(transaction => transaction.id !== id));
@@ -682,6 +712,7 @@ export function FinanceProvider({
         addTransactions,
         addCardAccount,
         updateCardAccount,
+        previewCardUpdate,
         removeCardPurchase,
         removeCard,
         removeTransaction,

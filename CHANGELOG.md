@@ -10,6 +10,7 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ### Corrigido
 
+- **Mudar o fechamento ou o vencimento do cartão não reorganizava as compras já importadas.** Agora elas vão para as faturas dos dias novos, depois de uma confirmação que mostra o que muda. Faturas pagas ficam como estavam (compras, valor e datas), a não ser que você marque para reorganizá-las também. Fatura informada pelo banco mantém o total e as datas.
 - **Parcela com a data da compra original** ia para a fatura do mês da compra, ou sumia sem aviso quando vinha sem ano. Agora ela entra na fatura do arquivo (achada pelo vencimento, pelo período ou pelas compras à vista). O que não dá para saber aparece em **Confira antes de confirmar**, inclusive linha com data ilegível. O que já estava gravado não é movido: o app avisa.
 - **Estorno em fatura de CSV ou PDF aumentava o total.** Linha de crédito (sinal contrário ao das compras, ou que diga estorno, devolução ou reembolso) agora entra como **Estorno** e diminui a fatura. Pagamento da fatura continua de fora. Nada que já estava gravado muda sozinho: ao reimportar um arquivo cujo estorno tinha entrado como compra, o app avisa e não soma nada; para corrigir, exclua a compra e importe de novo.
 
