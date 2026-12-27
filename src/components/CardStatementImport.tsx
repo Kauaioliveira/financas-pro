@@ -245,6 +245,7 @@ export function CardStatementImport({
     : [];
 
   return (
+    <>
     <section className="dark-surface animate-fade-in rounded-[16px] sm:rounded-[24px] p-4 sm:p-6" aria-labelledby={`${inputId}-title`}>
       <div className="flex items-start gap-4">
         <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-cyan-500/12 text-cyan-200 ring-1 ring-inset ring-cyan-400/18">
@@ -660,16 +661,18 @@ export function CardStatementImport({
         selectedId={selectedCard?.id ?? null}
         onSelect={handleSelectCard}
       />
-
-      {cardEditor && (
-        <CardAccountModal
-          key={cardEditor.card?.id || 'new-card'}
-          initialCard={cardEditor.card}
-          onClose={() => setCardEditor(null)}
-          onSave={handleSaveCard}
-        />
-      )}
     </section>
+
+    {/* Fora do painel: o desfoque dele prenderia o "fixed" da janela dentro da seção. */}
+    {cardEditor && (
+      <CardAccountModal
+        key={cardEditor.card?.id || 'new-card'}
+        initialCard={cardEditor.card}
+        onClose={() => setCardEditor(null)}
+        onSave={handleSaveCard}
+      />
+    )}
+    </>
   );
 }
 
