@@ -75,9 +75,42 @@ export function mergeImportedTransactions(
   return mergeImported(existing, incoming, transactionKey);
 }
 
+export interface CardImportMergeResult extends ImportMergeResult<CardPurchase> {
+  /** Estornos do arquivo que o cofre já guarda como compra, de uma leitura antiga. */
+  heldRefunds?: CardPurchase[];
+}
+
+/**
+ * Além dos repetidos, segura o estorno que uma versão anterior gravou como compra: somar o
+ * estorno ao lado dessa compra mudaria o total sem a pessoa pedir. O gravado não muda.
+ */
 export function mergeImportedCardPurchases(
   existing: CardPurchase[],
   incoming: CardPurchase[]
-): ImportMergeResult<CardPurchase> {
-  return mergeImported(existing, incoming, cardPurchaseKey);
+): CardImportMergeResult {
+  const { added, skipped } = mergeImported(existing, incoming, cardPurchaseKey);
+
+  // Compras de arquivo que este arquivo não explica: candidatas a estorno lido como compra.
+  const unexplained = new Map<string, number>();
+  const count = (item: CardPurchase, amount: number) => {
+    const key = cardPurchaseKey(item);
+    unexplained.set(key, (unexplained.get(key) ?? 0) + amount);
+  };
+  for (const item of existing) if (!item.refund && !item.externalId) count(item, 1);
+  for (const item of skipped) count(item, -1);
+
+  const kept: CardPurchase[] = [];
+  const heldRefunds: CardPurchase[] = [];
+  for (const item of added) {
+    const asPurchase = cardPurchaseKey({ ...item, amount: Math.abs(item.amount) });
+    const left = unexplained.get(asPurchase) ?? 0;
+    if (item.refund && left > 0) {
+      unexplained.set(asPurchase, left - 1);
+      heldRefunds.push(item);
+    } else {
+      kept.push(item);
+    }
+  }
+
+  return heldRefunds.length > 0 ? { added: kept, skipped, heldRefunds } : { added: kept, skipped };
 }

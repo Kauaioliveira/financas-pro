@@ -185,7 +185,6 @@ Regras completas, exemplos com datas e o que fazer quando um lançamento cai no 
 
 ## Limitações conhecidas da importação
 
-- **Estorno na fatura aumenta o total**: o valor negativo é lido como compra positiva.
 - **Juros, encargos e anuidade não entram** no total da fatura. Compras cujo nome contém `total`, `juros`, `limite` e outras palavras do filtro também são descartadas.
 - **Compra parcelada com a data original** vai para a fatura daquele mês antigo, ou é descartada se a data vier sem ano e fora do período da fatura.
 - **Editar fechamento ou vencimento** não move compras já importadas para outra fatura.

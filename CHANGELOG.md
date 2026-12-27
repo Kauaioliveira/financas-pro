@@ -4,10 +4,14 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Estorno em fatura de CSV ou PDF aumentava o total.** Linha de crédito (sinal contrário ao das compras, ou que diga estorno, devolução ou reembolso) agora entra como **Estorno** e diminui a fatura. Pagamento da fatura continua de fora. Nada que já estava gravado muda sozinho: ao reimportar um arquivo cujo estorno tinha entrado como compra, o app avisa e não soma nada; para corrigir, exclua a compra e importe de novo.
+
 ### Adicionado
 
 - **Sincronização com o banco** (só no modo nuvem, só para o dono do site, desligada por padrão), no topo da aba **Importar Extrato**: traz conta, compras, estornos, parcelas e faturas oficiais pela Pluggy (Open Finance), com pré-visualização antes de gravar. O pagamento da fatura é reconhecido e não conta duas vezes, a conta nunca vira **Crédito**, e o que você desmarca ou apaga não volta. As credenciais ficam só no servidor (`functions/api/bank.ts`). Para publicar, veja [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md#sincronização-com-o-banco-opcional).
-- **Estorno** no cartão: diminui a fatura e a categoria. Só existe no que vem do banco; o que já estava no app soma como antes.
+- **Estorno** no cartão: diminui a fatura e a categoria, tanto no que vem do banco quanto na fatura importada por CSV ou PDF. O que já estava no app soma como antes.
 - **Fatura oficial**: quando o banco informa a fatura, valem o total e as datas dela. A diferença até a soma das compras aparece como **Ajustes da fatura**.
 - **Categorização com IA** (só no modo nuvem, desligada por padrão), na aba **Regras**: sugere categoria para o que as regras deixaram em **Outros**, usando a API da Anthropic (`claude-haiku-5-5`, trocável por `ANTHROPIC_MODEL`). O texto exato é mostrado antes do envio, com CPF, CNPJ, e-mail, telefone e números longos mascarados, e PIX e transferências desmarcados. As sugestões são revisadas antes de aplicar, cada categoria confirmada vira uma regra, e a troca entre crédito e débito vem desmarcada. A chave fica só no servidor (`functions/api/categorize.ts`). Para publicar, veja [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md).
 - **Orçamento por categoria** na aba nova **Orçamento**: teto mensal por categoria, sugestão de cada teto pela média ponderada dos últimos meses fechados (arredondada para cima, em múltiplos de R$ 10) e o botão **Usar as sugestões** para as categorias ainda sem teto. Para o mês escolhido, cada categoria mostra o gasto contra o teto (conta + faturas do mês), com **Atenção** a partir de 80% e **Estourou** a partir de 100%. O painel ganhou um resumo do orçamento do mês. Os tetos ficam no cofre cifrado, entram no backup e se juntam por categoria na sincronização entre aparelhos.

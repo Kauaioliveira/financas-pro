@@ -13,15 +13,16 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../context/useFinance';
 import { useImportDraft } from '../context/useImportDraft';
-import type { CardAccount, CardPurchase } from '../types';
+import type { CardAccount } from '../types';
 import {
   describeCardImportResult,
   describeCardStatementError,
+  describeHeldRefunds,
   getCardFileFormat,
   groupPurchasesByInvoice,
 } from '../utils/cardImport';
-import { buildCardPurchase, getInvoiceStatus } from '../utils/credit';
-import type { ImportMergeResult } from '../utils/importMerge';
+import { buildCardPurchase, getInvoiceStatus, purchaseValue } from '../utils/credit';
+import type { CardImportMergeResult } from '../utils/importMerge';
 import { formatCurrency, formatDate, getMonthLabel, parseCardStatementFile } from '../utils/parser';
 import { CardAccountModal } from './CardAccountModal';
 import { CardPickerModal } from './CardPickerModal';
@@ -56,7 +57,7 @@ export function CardStatementImport({
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [cardEditor, setCardEditor] = useState<{ card: CardAccount | null } | null>(null);
   const [error, setError] = useState<ImportError | null>(null);
-  const [importResult, setImportResult] = useState<ImportMergeResult<CardPurchase> | null>(null);
+  const [importResult, setImportResult] = useState<CardImportMergeResult | null>(null);
   const [fileName, setFileName] = useState(() => cardDraft?.fileName ?? '');
   const [isDragging, setIsDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -87,6 +88,7 @@ export function CardStatementImport({
     [previewPurchases, previewCard]
   );
   const previewTotal = previewGroups.reduce((sum, group) => sum + group.total, 0);
+  const previewRefunds = previewPurchases.filter(purchase => purchase.refund).length;
 
   useEffect(() => {
     if (autoFocus) headingRef.current?.focus();
@@ -451,6 +453,18 @@ export function CardStatementImport({
                   fatura.
                 </p>
               )}
+              {importResult.heldRefunds && (
+                <div className="mt-2 text-sm leading-6 text-amber-100">
+                  <p>{describeHeldRefunds(importResult.heldRefunds.length)}</p>
+                  <ul className="mt-1 text-xs text-slate-300">
+                    {importResult.heldRefunds.map(purchase => (
+                      <li key={purchase.id}>
+                        {formatDate(purchase.date)} · {purchase.description} · {formatCurrency(purchaseValue(purchase))}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {importResult.skipped.length > 0 && (
                 <details className="mt-2">
                   <summary
@@ -469,7 +483,7 @@ export function CardStatementImport({
                         <span className="shrink-0 tabular-nums text-slate-400">{formatDate(purchase.date)}</span>
                         <span className="min-w-0 flex-1 truncate text-slate-200">{purchase.description}</span>
                         <span className="shrink-0 font-mono tabular-nums text-amber-100">
-                          {formatCurrency(purchase.amount)}
+                          {formatCurrency(purchaseValue(purchase))}
                         </span>
                       </li>
                     ))}
@@ -507,6 +521,12 @@ export function CardStatementImport({
                 <p className="mt-1 text-xs leading-5 text-slate-400">
                   Nada foi salvo ainda. Confira em qual fatura cada compra cai antes de confirmar.
                 </p>
+                {previewRefunds > 0 && (
+                  <p className="mt-1 text-xs leading-5 text-amber-100">
+                    {previewRefunds === 1 ? '1 linha é estorno e diminui' : `${previewRefunds} linhas são estornos e diminuem`}{' '}
+                    a fatura. Confira se nenhuma é o pagamento da fatura anterior.
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex w-full gap-2 sm:w-auto">
@@ -579,10 +599,11 @@ export function CardStatementImport({
                             </td>
                             <td className="max-w-xs truncate px-4 py-2.5 font-medium text-slate-100">
                               {purchase.description}
+                              {purchase.refund && <span className="ml-2 text-xs text-emerald-200">Estorno</span>}
                             </td>
                             <td className="whitespace-nowrap px-4 py-2.5 text-slate-400">{purchase.category}</td>
                             <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono tabular-nums text-amber-100">
-                              {formatCurrency(purchase.amount)}
+                              {formatCurrency(purchaseValue(purchase))}
                             </td>
                             <td className="whitespace-nowrap px-4 py-2.5 text-cyan-100">
                               {getMonthLabel(purchase.paymentMonth)}

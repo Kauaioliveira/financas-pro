@@ -14,6 +14,7 @@ import type {
   Transaction,
 } from '../../types';
 import { categorizeTransaction, guessCategory, isInvoicePaymentTransaction } from '../../utils/categorize';
+import { isCardPaymentText, isRefundText, plain } from '../../utils/cardLines';
 import { SAME_BILL_DAYS, buildCardPurchase, daysApart, getCycleMonthForDueDate } from '../../utils/credit';
 import { cardPurchaseKey, mergeImported, transactionKey } from '../../utils/importMerge';
 
@@ -145,10 +146,6 @@ export function addDays(day: string, amount: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-function plain(text: string): string {
-  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-}
-
 function sameRecord(a: object, b: object): boolean {
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
@@ -159,15 +156,7 @@ function sameRecord(a: object, b: object): boolean {
 
 // --- Recognizing payments -------------------------------------------------
 
-/** On the card. "Estorno de pagamento" and refunds in general are not payments. */
-export function isCardPaymentText(text: string): boolean {
-  const value = plain(text);
-  return !isRefundText(value) && /\b(pagamentos?|pagto|pgto)\b/.test(value);
-}
-
-function isRefundText(plainText: string): boolean {
-  return /estorn|devoluc|cancelament|reembols/.test(plainText);
-}
+export { isCardPaymentText };
 
 /** In the account. Adds "pagamento de fatura" to what the rest of the app recognizes. */
 function isInvoicePaymentText(text: string): boolean {

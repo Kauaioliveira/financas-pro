@@ -5,6 +5,7 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import type { CardAccount, CardPurchase, Transaction } from '../types';
 import { categorizeTransaction, guessCategory } from './categorize';
+import { settleCardLines } from './cardLines';
 import { buildCardPurchase } from './credit';
 
 GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url).toString();
@@ -13,9 +14,10 @@ interface CSVRow {
   [key: string]: string;
 }
 
+/** Antes de `settleCardLines`, `amount` leva o sinal escrito no arquivo. */
 type ParsedCardPurchaseInput = Pick<
   CardPurchase,
-  'id' | 'cardId' | 'cardName' | 'bankName' | 'date' | 'description' | 'amount' | 'category' | 'sourceFormat' | 'sourceName'
+  'id' | 'cardId' | 'cardName' | 'bankName' | 'date' | 'description' | 'amount' | 'category' | 'sourceFormat' | 'sourceName' | 'refund'
 >;
 
 type CardParserContext = {
@@ -230,6 +232,13 @@ function parseAmount(value: string): number {
 
   const numeric = parseFloat(clean);
   return Number.isNaN(numeric) ? 0 : numeric;
+}
+
+/** Valor de fatura com o sinal: o menos pode vir antes, depois do R$ ou no fim. */
+function parseCardAmount(value: string): number {
+  const negative = /^\s*(?:R\$\s*)?[-−–]|[-−–]\s*$/.test(value);
+  const amount = Math.abs(parseAmount(value.replace(/[-−–]/g, '')));
+  return negative ? -amount : amount;
 }
 
 function findColumn(headers: string[], keywords: string[]): string | null {
@@ -450,7 +459,6 @@ function normalizeCardPurchases(
   card: CardAccount
 ): CardPurchase[] {
   return rows
-    .filter(row => row.amount > 0)
     .map(row => buildCardPurchase(row, card))
     .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
 }
@@ -477,12 +485,12 @@ function parseGenericCardCSV(csvText: string, context: CardParserContext): Parse
     throw new Error('Não encontrei colunas de data, descrição e valor no CSV do cartão.');
   }
 
-  return result.data
+  const rows = result.data
     .map((row: CSVRow): ParsedCardPurchaseInput | null => {
       const description = (row[descCol] || '').trim();
       const parsedDate = parseDateSmart(row[dateCol] || '', cardCsvCtx);
-      const amount = Math.abs(parseAmount(row[amountCol] || ''));
-      if (!parsedDate || !description || amount === 0 || shouldIgnoreCardRow(description)) return null;
+      const amount = parseCardAmount(row[amountCol] || '');
+      if (!parsedDate || !description || amount === 0) return null;
       return {
         id: generateId(),
         cardId: context.card.id,
@@ -497,6 +505,7 @@ function parseGenericCardCSV(csvText: string, context: CardParserContext): Parse
       };
     })
     .filter((row: ParsedCardPurchaseInput | null): row is ParsedCardPurchaseInput => Boolean(row));
+  return settleCardLines(rows, shouldIgnoreCardRow);
 }
 
 function extractLinesFromPdfItems(items: TextItem[]): string[] {
@@ -757,9 +766,9 @@ function parseGenericCardPdf(pdfText: string, context: CardParserContext): Parse
     .filter(Boolean);
 
   const regexes = [
-    /^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+(-?\d[\d.,]+)$/,
-    /^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+(-?\d[\d.,]+)$/,
-    /^(\d{1,2}\/\d{1,2})\s+(.+?)\s+(-?\d[\d.,]+)$/,
+    /^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+([-−]?\d[\d.,]+-?)$/,
+    /^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+([-−]?\d[\d.,]+-?)$/,
+    /^(\d{1,2}\/\d{1,2})\s+(.+?)\s+([-−]?\d[\d.,]+-?)$/,
   ];
 
   function buildRow(
@@ -768,8 +777,10 @@ function parseGenericCardPdf(pdfText: string, context: CardParserContext): Parse
     rawAmount: string
   ): ParsedCardPurchaseInput | null {
     const parsedDate = parseDateSmart(rawDate, cardPdfCtx);
-    const amount = Math.abs(parseAmount(rawAmount));
-    if (!parsedDate || !description || amount === 0 || shouldIgnoreCardRow(description)) return null;
+    let amount = parseCardAmount(rawAmount);
+    // "- R$ 100,00" e "R$ -100,00": o menos fica no fim do que foi lido como descrição.
+    if (/(?:[-−–]\s?R\$|R\$\s?[-−–])$/.test(description)) amount = -Math.abs(amount);
+    if (!parsedDate || !description || amount === 0) return null;
 
     return {
       id: generateId(),
@@ -823,14 +834,15 @@ function parseGenericCardPdf(pdfText: string, context: CardParserContext): Parse
     if (row) rows.push(row);
   }
 
-  if (!rows.length) {
+  const settled = settleCardLines(rows, shouldIgnoreCardRow);
+  if (!settled.length) {
     const sample = lines.slice(0, 10).join(' | ');
     throw new Error(
       `Não consegui identificar compras nesse PDF. Amostra lida: ${sample.slice(0, 220)}`
     );
   }
 
-  return rows;
+  return settled;
 }
 
 const cardCsvParsers: Record<string, CardCsvParser> = {

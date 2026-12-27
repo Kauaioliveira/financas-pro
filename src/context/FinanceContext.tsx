@@ -26,7 +26,7 @@ import {
   renameLegacyCategory,
 } from '../utils/categorize';
 import { mergeImportedCardPurchases, mergeImportedTransactions } from '../utils/importMerge';
-import type { ImportMergeResult } from '../utils/importMerge';
+import type { CardImportMergeResult, ImportMergeResult } from '../utils/importMerge';
 import {
   applyPurchaseStatuses,
   getInvoiceStatus,
@@ -306,7 +306,7 @@ export function FinanceProvider({
   }, []);
 
   const addCardPurchases = useCallback(
-    (incomingPurchases: CardPurchase[]): ImportMergeResult<CardPurchase> => {
+    (incomingPurchases: CardPurchase[]): CardImportMergeResult => {
       const result = mergeImportedCardPurchases(storedCardPurchases, withSavedRules(incomingPurchases, rules));
       if (result.added.length > 0) {
         setStoredCardPurchases(prev => {

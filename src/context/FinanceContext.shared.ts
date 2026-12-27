@@ -15,7 +15,7 @@ import type {
   MonthComparisonSummary,
   Transaction,
 } from '../types';
-import type { ImportMergeResult } from '../utils/importMerge';
+import type { CardImportMergeResult, ImportMergeResult } from '../utils/importMerge';
 import type { ReviewResult, ReviewRow } from '../lib/ai/review';
 import type { BankSyncInput, BankSyncSummary } from '../lib/bank/sync';
 
@@ -36,7 +36,7 @@ export interface FinanceContextType {
   updateCardAccount: (card: CardAccount) => void;
   removeTransaction: (id: string) => void;
   updateTransaction: (transaction: Transaction) => void;
-  addCardPurchases: (purchases: CardPurchase[]) => ImportMergeResult<CardPurchase>;
+  addCardPurchases: (purchases: CardPurchase[]) => CardImportMergeResult;
   markInvoicePaid: (invoiceId: string, paid: boolean) => void;
   replaceTransactions: (transactions: Transaction[]) => void;
   reapplyCategories: () => void;

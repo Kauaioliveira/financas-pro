@@ -12,7 +12,7 @@ As regras foram conferidas no código-fonte. Quem mantém o projeto encontra, no
 - **Compras abertas** são as compras cuja fatura vence depois do mês que você está vendo. Elas aparecem separadas e ficam fora do total de gastos do mês.
 - No extrato bancário, o **pagamento da fatura** e os lançamentos do tipo **Crédito** ficam fora dos gastos. O cartão já é contado pela fatura, então contar os dois duplicaria o valor.
 - Ao importar, o app ignora lançamentos que já estão salvos. Lançamentos idênticos vindos do mesmo arquivo são mantidos.
-- Na [sincronização com o banco](#sincronizar-com-o-banco-só-para-o-dono-do-site), o estorno diminui a fatura e vale o total oficial do banco.
+- **Estorno** diminui a fatura, venha do arquivo ou do banco. Na [sincronização com o banco](#sincronizar-com-o-banco-só-para-o-dono-do-site), vale ainda o total oficial do banco.
 
 ---
 
@@ -167,6 +167,8 @@ O tipo que você escolheu não é recalculado pelo botão **Aplicar**.
 
 Na leitura da fatura, o app **descarta** as linhas cuja descrição contém `pagamento`, `fatura`, `limite`, `saldo anterior`, `total`, `encargos`, `juros` ou `anuidade`.
 
+**Estorno e crédito.** Uma linha diminui a fatura quando o sinal dela é o contrário do sinal das compras, ou quando a descrição diz estorno, devolução, reembolso ou compra cancelada. O sinal das compras é descoberto no próprio arquivo: positivo, a não ser que a maioria das linhas seja negativa e nenhum pagamento venha negativo. Linha de crédito que parece pagamento (`PGTO`, `PAG BOLETO`, `DEB EM CONTA`) é descartada, não vira estorno. A pré-visualização marca cada estorno.
+
 Erros comuns:
 
 | Mensagem | O que fazer |
@@ -243,14 +245,11 @@ Depois de importar, a mensagem de resultado diz quantos lançamentos foram ignor
 
 ## 5. Limitações conhecidas
 
-### Estorno na fatura importada por arquivo aumenta o total
+### Estorno e crédito na fatura por arquivo
 
-Vale só para CSV e PDF; na sincronização com o banco, o estorno diminui a fatura. O leitor de fatura (CSV e PDF) transforma todo valor em positivo antes de decidir se a linha é compra. Um estorno ou crédito que não caia nos textos descartados (como `ESTORNO LOJA X -100,00`) entra como **compra de R$ 100,00**. O total fica R$ 200,00 acima do real: soma 100 em vez de subtrair 100. A exceção é `estorno de pagamento`, que é descartado.
-
-**Como perceber:** na pré-visualização, procure linhas com "estorno", "crédito" ou "devolução" na descrição.
-**O que fazer:** hoje não há como remover uma compra de cartão depois de importada. Se o estorno já entrou, a única saída é **Resetar dados** (ícone de lixeira no topo), que apaga tudo, e importar de novo. Antes de confirmar a importação, a opção é editar o CSV e tirar a linha do estorno.
-
-> **Antes de resetar, exporte um backup** em Configurações → **Backup cifrado** → **Exportar backup**. O arquivo abre depois com o seu kit de recuperação ou com a senha que a conta tiver hoje. No modo nuvem, o reset também sincroniza: os outros aparelhos ficam vazios assim que receberem a alteração.
+- **Crédito sem nome de pagamento** (sinal contrário e descrição que não diz o que é) entra como estorno. Se for o pagamento da fatura anterior escrito de um jeito que o app não reconhece, a fatura fica menor. Confira os estornos na pré-visualização antes de confirmar.
+- **Importações antigas.** Versões anteriores gravavam o estorno como compra. Nada muda sozinho: ao reimportar o arquivo, o app avisa que o estorno não entrou. Exclua a compra errada e importe de novo.
+- **Mais créditos que compras, sem linha de pagamento**: o app pode entender que as compras são as negativas. Confira a pré-visualização.
 
 ### Juros, encargos, anuidade e algumas compras não entram
 
