@@ -4,6 +4,12 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ## [Não lançado]
 
+### Alterado
+
+- **Sincronizar com o banco não pede mais para configurar.** O app lê as contas e vai direto para a conferência: descobre o banco, liga no cartão que já existe ou cria um, tira o vencimento e o fechamento do banco, das faturas ou das compras (ou estima, e corrige depois) e calcula a data de início. Só pergunta o que não dá para saber, uma coisa por conta. **Alterar** abre os campos e substitui o botão **Rever contas**. Vínculos, cartões e datas já configurados continuam como estavam; se o banco indicar outro fechamento para um cartão seu, o app só sugere.
+- **O que já está no app é reconhecido**, mesmo com descrição diferente: mesmo cartão ou banco, mesmo valor e até 2 dias. Na sincronização, a lista aparece na conferência com **É outro lançamento**; na importação de um arquivo de um período que já veio do banco, com **Incluir mesmo assim**. Parcelas não dobram.
+- **Inter** entrou na lista de bancos.
+
 ### Adicionado
 
 - **Excluir compra de cartão e excluir cartão**, pela lixeira na aba **Cartão de Crédito**, com confirmação. Faturas e totais são recalculados. O excluído não volta na fusão entre aparelhos, mesmo que o outro tenha editado, nem na próxima sincronização com o banco, e o backup guarda a exclusão.

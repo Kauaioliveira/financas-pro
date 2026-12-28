@@ -91,7 +91,7 @@ Ao salvar dias novos, as compras já gravadas vão para as faturas desses dias. 
 Na aba **Cartão de Crédito**, a lixeira de cada compra (dentro da fatura aberta na lista) e a de cada cartão pedem confirmação. Faturas e totais são recalculados na hora, inclusive os de meses passados.
 
 - A compra excluída pode voltar **importando o arquivo de novo** ou restaurando um backup. Não volta pela sincronização com o banco nem pela fusão entre aparelhos.
-- Excluir o cartão leva as compras e faturas dele. A conta do banco que o alimentava passa a **Não trazer** (mude em **Rever contas**).
+- Excluir o cartão leva as compras e faturas dele. A conta do banco que o alimentava passa a **Não trazer** (mude em **Sincronizar**, no **Alterar** dela).
 - O pagamento da fatura que está no extrato continua marcado como **Pagamento de Fatura**, fora dos gastos.
 - Em fatura com total informado pelo banco, excluir uma compra não muda o total: a diferença passa para **Ajustes da fatura**.
 
@@ -203,9 +203,29 @@ Erros comuns:
 No modo nuvem, o responsável pelo site pode trazer conta e cartões direto do banco, sem arquivo. O painel **Sincronizar com o banco** fica no topo da aba **Importar Extrato**, vem desligado e não aparece para outras contas. A configuração está em [`docs/deploy/cloudflare.md`](deploy/cloudflare.md#sincronização-com-o-banco-opcional).
 
 1. Ligue o recurso, depois de ler o que muda na privacidade, e clique em **Sincronizar**.
-2. Na primeira vez, diga para onde vai cada conta (um cartão, um banco da lista ou **Não trazer**) e **a partir de que dia** trazer. A sugestão é o dia seguinte ao último lançamento que já existe ali, para não repetir o que veio por arquivo.
-3. Confira a pré-visualização e desmarque o que não quiser. Nada foi salvo ainda.
+2. O app lê as contas e vai direto para a conferência. No caso comum não há nada a preencher: cada conta mostra para onde vai, os dias do cartão, de onde vieram e a partir de que dia os lançamentos entram. **Alterar**, ao lado de cada conta, abre os campos, inclusive **Não trazer**.
+3. Confira o que vai entrar, os **reconhecidos** e desmarque o que não quiser. Nada foi salvo ainda.
 4. Clique em **Adicionar**. Se algo ficou em **Outros**, o botão **Organizar com IA** leva à aba **Regras**.
+
+#### O que o app decide sozinho
+
+| Decisão | Como |
+|---|---|
+| Banco | Pelo código do banco (COMPE) da conta corrente; senão pelo nome da conexão ou da conta; senão por um cartão do app com o mesmo final ou nome; para o cartão, pelo banco da conta corrente da mesma conexão. Sem nada disso, pergunta **só o banco** |
+| Cartão | Se há no app um cartão do mesmo banco, com vencimento compatível (até 3 dias), liga nele. Senão cria um, como **Nubank final 1234**. Pergunta **só qual é** quando dois servem igualmente, quando o vencimento do único não combina ou quando um cartão de outro banco já tem 3 ou mais das mesmas compras |
+| Vencimento | O da conta; senão o dia mais repetido entre as faturas recentes. Sem nenhum, pergunta **só o dia** |
+| Fechamento | O da conta; senão o das faturas; senão deduzido de em qual fatura cada compra caiu (parcelas não contam); senão **estimado** em 7 dias antes do vencimento |
+| Data de início | O dia seguinte ao último lançamento que já existe no cartão ou banco (nunca depois de hoje); sem nenhum, o dia 1º de dois meses atrás |
+
+Um fechamento **estimado** pelo app é corrigido sozinho quando uma sincronização posterior permite deduzi-lo, e as compras vão para as faturas do dia novo (faturas pagas e totais do banco não mudam). Um dia que **você** digitou nunca é trocado: se o banco indicar outro, a conferência só sugere, com a caixa desmarcada.
+
+#### O que já estava no app
+
+Um lançamento digitado ou importado é **reconhecido** no que vem do banco quando é do mesmo cartão ou banco, tem o mesmo valor em centavos e a data está a até 2 dias. É um para um: duas compras iguais continuam duas. O que já estava fica com a data, a descrição e a categoria que tinha. A conferência lista os reconhecidos; marque **É outro lançamento** para o do banco entrar também.
+
+Vale no sentido contrário: ao importar um arquivo de um período que já veio do banco, a pré-visualização lista as linhas reconhecidas, que não entram, a não ser que você marque **Incluir mesmo assim**.
+
+Parcelas só casam com a parcela de mesmo número (`3/10` com `3/10`), ainda que o arquivo e o banco a datem em meses diferentes.
 
 O que muda na conta, em relação aos arquivos:
 
@@ -238,6 +258,8 @@ A cada importação, o app compara o arquivo com o que já está salvo e só adi
 |---|---|
 | Extrato bancário | data + descrição + valor + banco |
 | Fatura do cartão | cartão + data + descrição + valor |
+
+Contra o que veio da [sincronização com o banco](#o-que-já-estava-no-app), o arquivo é comparado também por valor e data, porque a descrição muda.
 
 - A descrição é comparada **sem diferenciar maiúsculas** e **ignorando espaços extras** (`Padaria  Pão` e `PADARIA PÃO` são iguais). Acentos contam: `Pão` e `Pao` são diferentes.
 - Na fatura, o **nome do arquivo e o formato não contam**. Reenviar a mesma fatura com outro nome, ou em PDF depois de ter enviado o CSV, não duplica as compras.
@@ -309,12 +331,13 @@ O card **Saídas** da aba **Transações** soma todo valor negativo exceto pagam
 
 - **Saldo anterior conta nos dois meses.** Se você paga só parte de uma fatura, o que faltou vem somado no total oficial da seguinte. Como cada mês usa o total oficial, essa parte aparece nas duas.
 - **Depois de reconectar o banco**, todos os ids mudam. O que é igual é reconhecido pelo conteúdo, mas o que você tinha desmarcado pode aparecer de novo, e uma provisória antiga que o banco não traz mais fica no app.
-- **Arquivo depois da sincronização pode duplicar.** O banco costuma escrever a descrição de um jeito no arquivo e de outro na sincronização, e a comparação é pelo texto. Escolha um caminho por conta.
+- **O reconhecimento pode errar para os dois lados.** Duas compras diferentes de mesmo valor, no mesmo cartão e a até 2 dias, parecem a mesma: confira a lista de reconhecidos. A mesma compra datada com mais de 2 dias de diferença, ou uma parcela sem número em nenhum dos lados com datas distantes, entra duas vezes: desmarque na conferência ou exclua depois.
+- **Fechamento estimado ou deduzido pode errar por um ou dois dias**, sobretudo com poucas compras. Só pesa nas compras sem fatura do banco (a aberta e as parcelas futuras). Confira o dia na aba **Cartão de Crédito**.
 - **Pagamento sem nome.** Um crédito no cartão que não diz que é pagamento, e que não bate com nenhum pagamento da fatura, aparece como **Estorno**. Confira os estornos na pré-visualização e desmarque o que não for.
 
 ### Bancos suportados
 
-A lista de bancos tem nove opções: Neon, Mercado Pago, Banrisul, Nubank, Itaú, Bradesco, Santander, Caixa e Banco do Brasil.
+A lista de bancos tem dez opções: Neon, Mercado Pago, Banrisul, Nubank, Itaú, Bradesco, Santander, Caixa, Banco do Brasil e Inter.
 
 | Importação | Formato | Suporte |
 |---|---|---|
@@ -335,6 +358,9 @@ O leitor de fatura procura colunas (CSV) ou linhas (PDF) com data, descrição e
 | Montagem das faturas e total, estorno e fatura oficial | `src/utils/credit.ts` | `recalculateInvoices`, `purchaseValue`, `placeOnOfficialBills` |
 | Detalhamento por categoria e "Ajustes da fatura" | `src/utils/breakdown.ts` | `createExpenseBreakdown`, `adjustmentEntries` |
 | Sincronização com o banco: o que entra, atualiza e sai | `src/lib/bank/sync.ts` | `planBankSync`, `commitBankSync`, `splitCardEntries`, `suggestCutoff` |
+| Banco, cartão e data de início de cada conta | `src/lib/bank/mapping.ts`, `identify.ts` | `configureAccounts`, `identifyBank` |
+| Dias de fechamento e vencimento | `src/lib/bank/days.ts` | `deriveClosingDay`, `deriveDueDay` |
+| Reconhecer o mesmo lançamento | `src/utils/recognize.ts` | `recognize` |
 | Faturas do mês | `src/context/FinanceContext.tsx` | `getCardInvoicesByMonth` |
 | Compras abertas | `src/context/FinanceContext.tsx` | `getOpenPurchasesForMonth`, `getCardMonthSnapshot` |
 | Gastos do extrato no mês | `src/context/FinanceContext.tsx` | `getMonthExpenseTransactions` |

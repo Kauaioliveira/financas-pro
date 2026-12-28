@@ -223,8 +223,8 @@ ids, tokens e chaves não são registrados.
   novo deploy. O app avisa quando ele venceu.
 - **A cada ano, a autorização de cada banco.** O app avisa quando faltam menos de 30 dias. Renove no site
   da Pluggy. Se for preciso reconectar, a conexão nasce com **id novo**: troque-o em `PLUGGY_ITEM_IDS` e
-  faça um novo deploy. Na primeira sincronização seguinte, o app pergunta de novo para onde vai a conta e
-  já sugere a escolha antiga; o que é igual ao que já está no app não entra de novo.
+  faça um novo deploy. Na primeira sincronização seguinte, o app retoma a
+  escolha antiga pelo final do número; o que já está no app não entra de novo.
 
 ### Testar na sua máquina
 
