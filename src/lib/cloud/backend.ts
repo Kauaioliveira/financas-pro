@@ -74,10 +74,11 @@ export interface ConsentRecord {
 }
 
 /**
- * The separate acceptance that turns the AI categorization on, also in the user metadata.
- * The server function reads it too: it is the person's own switch, not an access rule.
+ * The separate acceptance that turns an optional feature on (AI categorization, bank sync),
+ * also in the user metadata. The server function reads it too: it is the person's own
+ * switch, not an access rule.
  */
-export interface AiConsentRecord {
+export interface FeatureConsentRecord {
   /** Version of the documents that were on screen. */
   version: string;
   acceptedAt: string;
@@ -123,7 +124,10 @@ export interface CloudBackend {
   /** Version accepted to turn the AI on, or null when it is off. */
   getAiConsentVersion(): Promise<string | null>;
   /** null turns it off. */
-  setAiConsent(record: AiConsentRecord | null): Promise<void>;
+  setAiConsent(record: FeatureConsentRecord | null): Promise<void>;
+  /** The same for the bank sync. */
+  getBankConsentVersion(): Promise<string | null>;
+  setBankConsent(record: FeatureConsentRecord | null): Promise<void>;
 
   fetchVaultMeta(): Promise<VaultMeta | null>;
   fetchVault(): Promise<VaultRow | null>;

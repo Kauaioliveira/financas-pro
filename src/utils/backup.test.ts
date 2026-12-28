@@ -157,6 +157,13 @@ describe('backup v2', () => {
       invoices: DATA.invoices,
       rules: DATA.rules,
       budgets: [],
+      bank_links: [],
+      bank_bills: [],
+    });
+    // The bank sync collections come back when the file has them.
+    expect(backupToVaultData({ ...DATA, bankLinks: [{ id: 'l1' }], bankBills: [{ id: 'f1' }] })).toMatchObject({
+      bank_links: [{ id: 'l1' }],
+      bank_bills: [{ id: 'f1' }],
     });
     await expect(exportBackupV2(JSON.stringify(DATA), dataKey, { kit: null, password: null })).rejects.toThrow(
       'Não foi possível montar o backup.',

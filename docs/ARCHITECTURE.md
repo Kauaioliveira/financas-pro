@@ -179,7 +179,8 @@ stateDiagram-v2
 | `backup.ts` | Backup v2 (embrulhos de kit e senha), leitura de v1 e de JSON legado, validação Zod |
 | `parser.ts` | Leitura de extratos (CSV, OFX, QFX; PDF de Neon e Banrisul) e de faturas (CSV e PDF genéricos) |
 | `categorize.ts` | Categoria e tipo do lançamento; detecção de pagamento de fatura |
-| `credit.ts` | Ciclo da fatura, fechamento, vencimento, mês de pagamento e status |
+| `credit.ts` | Ciclo da fatura, fechamento, vencimento, mês de pagamento, status, valor com estorno (`purchaseValue`) e fatura oficial |
+| `breakdown.ts` | Detalhamento por categoria, tipo e lugar, com estornos e "Ajustes da fatura" |
 | `importMerge.ts` | Remoção de repetidos por multiconjunto (extrato e fatura) |
 | `cardImport.ts` | Agrupamento da pré-visualização por fatura e mensagens da importação |
 
@@ -210,7 +211,7 @@ O cofre inteiro é um único blob: `gzip(JSON)` cifrado com a `dataKey`, guardad
 - **Gravação local** vai para o cache cifrado do aparelho e agenda um envio com 3 s de debounce (`PUSH_DEBOUNCE_MS`).
 - **Leitura** acontece na entrada, ao voltar o foco (no máximo a cada 60 s, `PULL_STALE_MS`), quando a internet volta e antes de esconder a página.
 - **Envio** manda a versão esperada. Se o servidor recusar, o app tenta uma **fusão em 3 vias** (`mergeVault.ts`) entre a base (último estado confirmado pelo servidor, `baseCiphertext` no cache), a versão local e a remota, e salva o resultado; são no máximo 3 tentativas (`MERGE_ATTEMPTS`). Ao dar certo, o selo mostra "Juntamos alterações de outro aparelho (N conflitos; mantivemos as deste aparelho)".
-  - **Regras da fusão**, por `id` em `transactions`, `cards`, `card_purchases` e `rules`, e só pelo campo `paid` em `invoices`: o que só um lado tem entra; apagado de um lado e intacto do outro sai; apagado de um lado e editado do outro fica a edição; editado dos dois lados fica o local.
+  - **Regras da fusão**, por `id` em `transactions`, `cards`, `card_purchases`, `rules`, `budgets`, `bank_bills` e `bank_links` (nesta, os `ignoredIds` dos dois lados se somam), e só pelo campo `paid` em `invoices`: o que só um lado tem entra; apagado de um lado e intacto do outro sai; apagado de um lado e editado do outro fica a edição; editado dos dois lados fica o local.
   - Sem base (cache de versão antiga do app, chaves giradas, edição feita sobre uma tela desatualizada) ou com dados que a fusão não sabe indexar por `id`, o app entra em `conflict` e **pergunta** ao usuário: `use-remote` ou `keep-local`.
 - **Dados remotos que a chave da sessão não abre nunca substituem o que está no aparelho**: o estado vira `blocked` com uma explicação.
 - **Chaves mudadas em outro aparelho** são adotadas apenas quando o embrulho remoto abre com a senha desta sessão e decifra o cofre remoto.
@@ -235,6 +236,29 @@ app: confere de novo -> a pessoa revisa -> categorias, regras e (se marcado) tip
 | `src/components/cloud/AiCategorize.tsx` | Painel na aba **Regras**; fica fora do build local |
 
 O aceite fica em `user_metadata` (`ai_consent_version`, `ai_consent_at`); a função o lê do Supabase a cada pedido e exige a `LEGAL_VERSION` atual. Só a troca de tipo marcada pela pessoa grava `typeConfirmed` no lançamento, e **Aplicar** respeita. `categoryConfirmed` faz o mesmo para a categoria que ficou sem regra.
+
+## Sincronização com o banco (modo nuvem, opcional, só para o dono)
+
+```
+app: aceite -> POST /api/bank (token do Supabase): status, connections, transactions, bills
+função: valida o token -> confere o dono -> confere o aceite -> Pluggy -> repassa o corpo
+app: confere o formato (zod) -> regras puras -> a pessoa revisa -> cofre, numa gravação só
+```
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `functions/api/bank.ts` | Pages Function: ordem das recusas, lista fechada de caminhos, códigos de erro. Repassa transações e faturas sem ler o JSON, por causa do limite de CPU |
+| `src/lib/cloud/functionRequest.ts` | O que as duas funções dividem: resposta, sessão do Supabase e limite do corpo. Só do servidor |
+| `src/lib/bank/contract.ts` | Ações, limites e códigos, usados pelos dois lados |
+| `src/lib/bank/pluggy.ts` | Lê as respostas da Pluggy. Campo essencial errado recusa a resposta inteira; datas em GMT-3 |
+| `src/lib/bank/client.ts` | Chamadas do navegador, paginação, mensagens; uma conta que falha não derruba as outras |
+| `src/lib/bank/mapping.ts` | Para onde vai cada conta e a data de início |
+| `src/lib/bank/sync.ts` | Regras contábeis: `planBankSync` (pré-visualização) e `commitBankSync` (gravação), sem React |
+| `src/components/cloud/BankSync.tsx`, `BankMapping.tsx`, `BankPreview.tsx` | Painel na aba **Importar Extrato**; fica fora do build local |
+
+O dono é definido por `BANK_OWNER_USER_ID`, no servidor; o aceite fica em `user_metadata` (`bank_consent_version`, `bank_consent_at`). `commitBankSync` refaz o plano sobre os dados do momento, então repetir a gravação não duplica nada, e o id local (`bank:<id>`) faz dois aparelhos criarem o mesmo registro.
+
+No cofre, `bank_links` guarda as contas ligadas e `bank_bills` as faturas oficiais. Um cofre sem elas abre como antes. A fatura do app continua com o id `cartao:ciclo`, e a oficial só troca o total e as datas dela.
 
 ## Banco de dados (`supabase/migrations/0001_init.sql`)
 

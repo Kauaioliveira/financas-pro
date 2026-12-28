@@ -90,7 +90,7 @@ function SecureApp() {
       case 'dashboard':
         return <Dashboard onOpenBudget={() => setActiveTab('orcamento')} />;
       case 'importar':
-        return <ImportStatement />;
+        return <ImportStatement onOpenRules={() => setActiveTab('regras')} />;
       case 'transacoes':
         return <TransactionList />;
       case 'credito':

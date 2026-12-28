@@ -6,10 +6,12 @@ import {
   getInvoiceCloseDate,
   getInvoiceDueDate,
   getInvoicePaymentMonth,
+  getCycleMonthForDueDate,
   getInvoiceStatus,
+  purchaseValue,
   recalculateInvoices,
 } from './credit';
-import type { CardAccount, CardInvoice, CardPurchase } from '../types';
+import type { BankBill, CardAccount, CardInvoice, CardPurchase } from '../types';
 
 const CARD: CardAccount = {
   id: 'card-1',
@@ -256,5 +258,59 @@ describe('recalculateInvoices + applyPurchaseStatuses', () => {
     expect(invoices).toHaveLength(0);
     expect(totalOpen(purchases)).toBe(1500);
     expect(totalPendingInvoices(invoices)).toBe(0);
+  });
+});
+
+describe('purchaseValue', () => {
+  it('counts a purchase without the refund mark as before, whatever its sign', () => {
+    expect(purchaseValue({ amount: 10 })).toBe(10);
+    expect(purchaseValue({ amount: -10 })).toBe(10);
+  });
+
+  it('counts a refund as negative', () => {
+    expect(purchaseValue({ amount: 10, refund: true })).toBe(-10);
+    expect(purchaseValue({ amount: -10, refund: true })).toBe(-10);
+  });
+});
+
+describe('official bills', () => {
+  const bill = (extra: Partial<BankBill>): BankBill => ({
+    id: 'b1',
+    cardId: CARD.id,
+    dueDate: '2026-07-17',
+    total: 150,
+    payments: [],
+    ...extra,
+  });
+
+  it.each([
+    ['2026-07-17', '2026-07'],
+    ['2026-07-20', '2026-07'],
+    ['2026-07-14', '2026-07'],
+    ['2027-01-18', '2027-01'],
+  ])('a bill due on %s is the cycle %s', (dueDate, cycle) => {
+    expect(getCycleMonthForDueDate(dueDate, CARD)).toBe(cycle);
+  });
+
+  it('follows the cycle when the due day comes in the month after the closing', () => {
+    expect(getCycleMonthForDueDate('2026-08-05', { closingDay: 28, dueDay: 5 })).toBe('2026-07');
+    expect(getCycleMonthForDueDate('2026-07-31', { closingDay: 25, dueDay: 1 })).toBe('2026-07');
+  });
+
+  it('keeps one invoice per cycle, with the same id, so "paid" still holds', () => {
+    const paid = { id: 'card-1:2026-07', paid: true } as CardInvoice;
+    const invoices = recalculateInvoices([CARD], [], [paid], [
+      bill({ id: 'b1', total: 100 }),
+      bill({ id: 'b2', total: 150, dueDate: '2026-07-18' }),
+    ]);
+    expect(invoices).toMatchObject([{ id: 'card-1:2026-07', total: 150, dueDate: '2026-07-18', paid: true, status: 'paga' }]);
+  });
+
+  it('never makes a negative invoice out of a credit balance', () => {
+    expect(recalculateInvoices([CARD], [], [], [bill({ total: -20 })])[0].total).toBe(0);
+  });
+
+  it('gives the same invoices as before when there are no bills', () => {
+    expect(recalculateInvoices([CARD], [], [], [])).toEqual(recalculateInvoices([CARD], [], []));
   });
 });

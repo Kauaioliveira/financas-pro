@@ -1,5 +1,5 @@
 import type { CardAccount, CardImportFormat, CardPurchase } from '../types';
-import { getInvoiceCloseDate, getInvoiceDueDate } from './credit';
+import { getInvoiceCloseDate, getInvoiceDueDate, purchaseValue } from './credit';
 import type { ImportMergeResult } from './importMerge';
 
 export interface InvoicePreviewGroup {
@@ -42,7 +42,7 @@ export function groupPurchasesByInvoice(
         purchases: groupPurchases
           .slice()
           .sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description)),
-        total: groupPurchases.reduce((sum, purchase) => sum + Math.abs(purchase.amount), 0),
+        total: groupPurchases.reduce((sum, purchase) => sum + purchaseValue(purchase), 0),
       };
     })
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));

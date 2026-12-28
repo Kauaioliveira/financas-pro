@@ -362,6 +362,24 @@ describe('cloud password change and kit renewal', () => {
   });
 });
 
+describe('bank sync switch', () => {
+  it('is separate from the AI one, records the version and turns off again', async () => {
+    const server = new FakeCloudServer();
+    const { a } = await setUpAccount(server);
+    const bank = a.provider.bank!;
+    await a.provider.ai!.enable();
+    expect(await bank.getConsentVersion()).toBeNull();
+
+    await bank.enable();
+    expect(await bank.getConsentVersion()).toBe(LEGAL_VERSION);
+    expect(server.users.get(EMAIL)!.bankConsent?.version).toBe(LEGAL_VERSION);
+
+    await bank.disable();
+    expect(await bank.getConsentVersion()).toBeNull();
+    expect(await a.provider.ai!.getConsentVersion()).toBe(LEGAL_VERSION);
+  });
+});
+
 describe('AI categorization switch', () => {
   it('starts off, records the version and date, and turns off again', async () => {
     const server = new FakeCloudServer();

@@ -7,9 +7,10 @@ push na `main`. Faça depois de `docs/deploy/supabase.md` (seções 1 a 7).
 `https://financas-pro-8hq.pages.dev` (o sufixo `-8hq` é gerado pela Cloudflare; no seu projeto ele
 será outro).
 
-Custo: R$ 0 para publicar. A Cloudflare serve a pasta `dist` do build; o único código de servidor é a
-função opcional da [categorização com IA](#categorização-com-ia-opcional), que usa uma API **paga** da
-Anthropic.
+Custo: R$ 0 para publicar. A Cloudflare serve a pasta `dist` do build; o código de servidor são duas
+funções opcionais: a da [categorização com IA](#categorização-com-ia-opcional), que usa uma API **paga**
+da Anthropic, e a da [sincronização com o banco](#sincronização-com-o-banco-opcional), só para o dono do
+site.
 
 ## O que já está no repositório
 
@@ -17,9 +18,10 @@ Anthropic.
 |---|---|
 | `public/_headers` | Cabeçalhos de segurança, incluindo `frame-ancestors 'none'` e HSTS. **Funciona no Pages** (conferido no site publicado) |
 | `index.html` | CSP completo; o `connect-src` recebe a URL do Supabase no build |
-| `scripts/check-bundle.mjs` | Roda no fim de `npm run build`: falha se houver chave `sb_secret_` ou `service_role` |
+| `scripts/check-bundle.mjs` | Roda no fim de `npm run build`: falha se houver chave `sb_secret_` ou `service_role`, chave da Anthropic ou nome de credencial da Pluggy |
 | `.env.example` | Lista das variáveis de build, todas públicas |
 | `functions/api/categorize.ts` | Pages Function `POST /api/categorize` (categorização com IA). O Pages a publica sozinho junto com o site |
+| `functions/api/bank.ts` | Pages Function `POST /api/bank` (sincronização com o banco), publicada do mesmo jeito |
 | `wrangler.jsonc` | **Não é usado no Pages.** Fica no repositório para quem quiser migrar para Workers (veja o fim deste guia) |
 
 ## Passo a passo
@@ -154,6 +156,87 @@ Com uma chave verdadeira, cada envio é uma chamada **paga**.
 Apague `ANTHROPIC_API_KEY` e faça um novo deploy: nada mais sai para a Anthropic. O painel continua
 aparecendo no modo nuvem e avisa que o recurso não está configurado.
 
+## Sincronização com o banco (opcional)
+
+Traz o extrato e as faturas do **dono do site** pela [Pluggy](https://www.pluggy.ai), empresa que presta
+o serviço de Open Finance. Só existe no modo nuvem, vem desligada, e nenhuma outra conta vê o painel: a
+função confere o token do Supabase, o id do dono e o aceite **antes** de qualquer chamada à Pluggy.
+
+### O que configurar
+
+1. Leia a seção **Sincronização com o banco** da política de privacidade (`src/lib/legal/documents.ts`).
+   Se você mudar o fluxo ou o fornecedor, mude o texto e `LEGAL_VERSION`.
+2. Crie a conta em [pluggy.ai/meu-pluggy](https://www.pluggy.ai/meu-pluggy) e conecte cada banco por lá.
+   A autorização é dada no site do banco; o FinançasPro nunca vê a senha.
+3. Anote as credenciais de acesso à API (id do cliente e segredo) e o id de cada conexão, que aparece no
+   Passport em **Acesso via API → Conexões na API**.
+   <!-- VERIFICAR: os nomes dos menus da Pluggy e o lugar das credenciais não foram conferidos no painel. -->
+4. Pegue o id do seu usuário no Supabase: **Authentication → Users**, abra o seu e-mail e copie o
+   **User UID**.
+   <!-- VERIFICAR: o nome do campo no painel do Supabase não foi conferido. -->
+5. No projeto do Pages, em **Settings → Variables and secrets**, ambiente de produção:
+
+   | Variável | Tipo | Valor |
+   |---|---|---|
+   | `PLUGGY_CLIENT_ID` | **Secret** (cifrada) | id do cliente |
+   | `PLUGGY_CLIENT_SECRET` | **Secret** (cifrada) | segredo do cliente. Vence a cada **180 dias** |
+   | `PLUGGY_ITEM_IDS` | **Secret** (cifrada) | ids das conexões, separados por vírgula. No máximo **5**; com mais, ou com um id malformado, o recurso inteiro responde como não configurado |
+   | `BANK_OWNER_USER_ID` | texto | o seu User UID. Sem ela, ninguém usa o recurso, nem você |
+   | `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` | texto | as mesmas do build; a função as lê também em execução |
+
+   **Nunca** use o prefixo `VITE_` nas quatro primeiras: tudo com ele vai para o navegador. A guarda de
+   bundle falha o build se o nome de uma credencial da Pluggy aparecer no site.
+6. Faça um **novo deploy**: variável nova só vale a partir do deploy seguinte.
+
+No Supabase não há nada a mudar.
+
+### Como conferir
+
+```bash
+# Sem token: 401. Se vier a página do app ou 404, a função não foi publicada.
+curl -sS -i -X POST https://SEU-ENDERECO.pages.dev/api/bank
+# Outro método: 405.
+curl -sS -i https://SEU-ENDERECO.pages.dev/api/bank
+```
+
+Depois, no app: aba **Importar Extrato → Sincronizar com o banco** → aceite → **Sincronizar**. Se o painel
+não aparece, o id em `BANK_OWNER_USER_ID` não é o da conta em que você entrou.
+
+| Resposta | Causa provável |
+|---|---|
+| 401 | Sessão expirada ou token de outro projeto Supabase |
+| 403 `not-owner` | A conta não é a de `BANK_OWNER_USER_ID`, ou a variável falta |
+| 403 `consent-required` | O recurso está desligado, ou o aceite é de uma versão antiga do texto |
+| 404 `not-found` | A Pluggy não tem a conexão, a conta ou as faturas pedidas |
+| 429 | Limite de pedidos da Pluggy. Aguarde um minuto |
+| 503 `not-configured` | Falta variável, há mais de 5 ids ou algum está malformado (ou não houve novo deploy) |
+| 503 `secret-expired` | O segredo passou dos 180 dias |
+| 503 `credentials-refused` | O id do cliente ou o segredo está errado |
+| 502 | O Supabase ou a Pluggy falharam |
+
+Os logs da função (painel do deploy → **Functions**) começam com `bank:` e trazem só o status. Extrato,
+ids, tokens e chaves não são registrados.
+
+### Manutenção
+
+- **A cada 180 dias, o segredo.** Gere outro no painel da Pluggy, troque `PLUGGY_CLIENT_SECRET` e faça um
+  novo deploy. O app avisa quando ele venceu.
+- **A cada ano, a autorização de cada banco.** O app avisa quando faltam menos de 30 dias. Renove no site
+  da Pluggy. Se for preciso reconectar, a conexão nasce com **id novo**: troque-o em `PLUGGY_ITEM_IDS` e
+  faça um novo deploy. Na primeira sincronização seguinte, o app pergunta de novo para onde vai a conta e
+  já sugere a escolha antiga; o que é igual ao que já está no app não entra de novo.
+
+### Testar na sua máquina
+
+Igual à categorização com IA: `.dev.vars` com as variáveis acima, `npm run build` e
+`npx wrangler pages dev dist`. Os testes do repositório simulam a Pluggy e não usam credencial nenhuma.
+
+### Para tirar do ar
+
+Apague as quatro variáveis e faça um novo deploy: o painel some e nada mais é pedido à Pluggy. Isso **não**
+apaga o que ela já guarda nem retira a autorização: faça isso no site da Pluggy ou no aplicativo do banco.
+O que já foi sincronizado continua no cofre.
+
 ## Se um dia você migrar para Workers
 
 O relatório `docs/pesquisa/deploy-e-banco-gratis-2026-09-14.md` (§9) recomendava Workers; a
@@ -165,8 +248,8 @@ já descreve o Worker `financaspro`, a pasta `dist` e o `not_found_handling` de 
 
 Diferenças práticas em relação ao Pages:
 
-- a pasta `functions/` é um recurso do Pages: no Workers, `/api/categorize` precisaria virar um Worker
-  script, e o `wrangler.jsonc` de hoje publica só os arquivos estáticos;
+- a pasta `functions/` é um recurso do Pages: no Workers, `/api/categorize` e `/api/bank` precisariam virar um
+  Worker script, e o `wrangler.jsonc` de hoje publica só os arquivos estáticos;
 - no Workers existe um **deploy command** (`npx wrangler deploy`); no Pages, não;
 - no Workers o deploy depende do **wrangler**, que não é dependência do repositório: o `npx` baixa a
   versão mais recente a cada deploy. Se um deploy quebrar sem que o código tenha mudado, suspeite de

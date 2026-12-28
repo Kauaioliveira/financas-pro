@@ -98,7 +98,8 @@ export function buildBudgetReport(budgets: CategoryBudget[], items: ExpenseBreak
         category: budget.category,
         limit: budget.limit,
         spent,
-        ratio: budget.limit > 0 ? spent / budget.limit : 0,
+        // Mais estorno que compra não vira uso negativo do teto.
+        ratio: budget.limit > 0 ? Math.max(0, spent) / budget.limit : 0,
         status: budgetStatus(spent, budget.limit),
       };
     })

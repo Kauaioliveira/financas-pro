@@ -153,6 +153,22 @@ describe('supabaseBackend auth calls', () => {
     expect(await signedOut.getAiConsentVersion()).toBeNull();
   });
 
+  it('keeps the bank sync switch in its own fields', async () => {
+    const session = { access_token: 'tok', user: { user_metadata: { bank_consent_version: '2026-12-26' } } };
+    const updateUser = vi.fn(async () => ({ data: {}, error: null }));
+    const on = createSupabaseBackend(fakeClient({ auth: { getSession: async () => ({ data: { session }, error: null }), updateUser } }).client);
+    expect(await on.getBankConsentVersion()).toBe('2026-12-26');
+    expect(await on.getAiConsentVersion()).toBeNull();
+
+    await on.setBankConsent({ version: '2026-12-26', acceptedAt: '2026-12-26T10:00:00.000Z' });
+    await on.setBankConsent(null);
+    expect(updateUser.mock.calls).toEqual([
+      [{ data: { bank_consent_version: '2026-12-26', bank_consent_at: '2026-12-26T10:00:00.000Z' } }],
+      [{ data: { bank_consent_version: null, bank_consent_at: null } }],
+    ]);
+    expect(await createSupabaseBackend(fakeClient().client).getBankConsentVersion()).toBeNull();
+  });
+
   it('shows the allowlist hook message on sign-up', async () => {
     const signUp = async () => ({
       data: { user: null, session: null },

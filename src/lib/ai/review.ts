@@ -231,9 +231,13 @@ export function countRuleMatches(ruleText: string, { transactions, purchases, ru
   ).length;
 }
 
-/** Only money going out, already read as debit or credit, can swap between the two. */
+/**
+ * Only money going out, already read as debit or credit, can swap between the two. What came
+ * from the bank sync cannot: there the bank itself says it is the account, not the card.
+ */
 export function canRetype(transaction: Transaction, type: CardTypeSuggestion): boolean {
   return (
+    !transaction.externalId &&
     transaction.amount < 0 &&
     (transaction.type === 'debito' || transaction.type === 'credito') &&
     transaction.type !== type &&

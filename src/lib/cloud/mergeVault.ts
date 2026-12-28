@@ -15,10 +15,13 @@ import type { VaultData } from '../vault';
  * - edited on both sides: the local one stays.
  *
  * `invoices` only merge the `paid` flag: every other field is derived from the purchases.
+ * `bank_links` follow the rules above, but the ignored ids of both sides are always kept: an
+ * item deleted on one device must not come back from the bank on the other.
  */
 
 /** Merged record by record, by id. */
-const ID_COLLECTIONS = ['transactions', 'cards', 'card_purchases', 'rules', 'budgets'] as const;
+const ID_COLLECTIONS = ['transactions', 'cards', 'card_purchases', 'rules', 'budgets', 'bank_bills'] as const;
+const BANK_LINKS = 'bank_links';
 const INVOICES = 'invoices';
 
 type VaultRecord = Record<string, unknown> & { id: string };
@@ -135,6 +138,17 @@ function decideInvoice(
   return same(kept.paid, base.paid) ? { value: undefined, conflict: false } : { value: kept, conflict: true };
 }
 
+function decideBankLink(
+  base: VaultRecord | undefined,
+  local: VaultRecord | undefined,
+  remote: VaultRecord | undefined,
+): Decision {
+  const decision = decideRecord(base, local, remote);
+  if (!decision.value || !local || !remote) return decision;
+  const ignored = [local.ignoredIds, remote.ignoredIds].flatMap(ids => (Array.isArray(ids) ? ids : []));
+  return { ...decision, value: { ...decision.value, ignoredIds: [...new Set(ignored)] } };
+}
+
 function mergeCollection(
   baseValue: unknown,
   localValue: unknown,
@@ -171,13 +185,18 @@ export function mergeVaults(base: VaultData, local: VaultData, remote: VaultData
     conflicts += merged.conflicts;
   }
 
+  const links = mergeCollection(base[BANK_LINKS], local[BANK_LINKS], remote[BANK_LINKS], decideBankLink);
+  if (!links) return null;
+  data[BANK_LINKS] = links.records;
+  conflicts += links.conflicts;
+
   const invoices = mergeCollection(base[INVOICES], local[INVOICES], remote[INVOICES], decideInvoice);
   if (!invoices) return null;
   data[INVOICES] = invoices.records;
   conflicts += invoices.conflicts;
 
   // Anything else the vault may carry (now or in a future version) merges as one value.
-  const handled = new Set<string>([...ID_COLLECTIONS, INVOICES]);
+  const handled = new Set<string>([...ID_COLLECTIONS, BANK_LINKS, INVOICES]);
   for (const key of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)])) {
     if (handled.has(key)) continue;
     const localChanged = !same(local[key], base[key]);

@@ -20,8 +20,14 @@ import {
 } from '../../src/lib/ai/contract';
 import type { AiErrorCode, CategorizeRequest, Suggestion } from '../../src/lib/ai/contract';
 import { maskSensitive } from '../../src/lib/ai/mask';
-import { readCloudConfig } from '../../src/lib/cloud/env';
 import type { CloudConfig, CloudEnv } from '../../src/lib/cloud/env';
+import {
+  fetchSessionUser,
+  readBearerToken,
+  readConfig,
+  readJsonBody,
+  reply,
+} from '../../src/lib/cloud/functionRequest';
 import { LEGAL_VERSION } from '../../src/lib/legal/documents';
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
@@ -29,7 +35,6 @@ export const DEFAULT_MODEL = 'claude-haiku-5-5';
 /** Room for the thinking of the model and a full batch of answers. */
 const MAX_TOKENS = 16_000;
 const ANTHROPIC_TIMEOUT_MS = 60_000;
-const SUPABASE_TIMEOUT_MS = 10_000;
 
 export interface Env extends CloudEnv {
   /** Secret. Set it only in the Cloudflare dashboard, never with the VITE_ prefix. */
@@ -73,77 +78,22 @@ const requestSchema = z.strictObject({
   categories: z.array(z.string().trim().min(1).max(MAX_CATEGORY_LENGTH)).max(MAX_CATEGORIES),
 });
 
-function reply(status: number, body: unknown, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-      ...headers,
-    },
-  });
-}
-
 function fail(status: number, error: AiErrorCode): Response {
   return reply(status, { error });
 }
 
-function readConfig(env: Env): CloudConfig | null {
-  try {
-    return readCloudConfig(env);
-  } catch {
-    return null;
-  }
-}
-
 /** Null when the token is good and the AI is on for the account, or the refusal to send. */
 async function refuse(token: string, config: CloudConfig, deps: Dependencies): Promise<Response | null> {
-  let response: Response;
-  let user: unknown;
-  try {
-    response = await deps.fetch(`${config.url}/auth/v1/user`, {
-      headers: { apikey: config.anonKey, authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
-    });
-    if (response.status === 401 || response.status === 403) return fail(401, 'unauthorized');
-    if (!response.ok) {
-      console.error(`categorize: Supabase respondeu ${response.status} ao validar a sessão`);
-      return fail(502, 'unavailable');
-    }
-    user = await response.json();
-  } catch {
-    console.error('categorize: não foi possível validar a sessão no Supabase');
-    return fail(502, 'unavailable');
-  }
-
-  const parsed = z
-    .object({
-      id: z.string().min(1),
-      is_anonymous: z.boolean().optional(),
-      user_metadata: z.record(z.string(), z.unknown()).optional(),
-    })
-    .safeParse(user);
-  if (!parsed.success || parsed.data.is_anonymous) return fail(401, 'unauthorized');
-  // Fresh from the server, so turning it off on one device holds for all of them.
-  if (parsed.data.user_metadata?.ai_consent_version !== LEGAL_VERSION) return fail(403, 'consent-required');
+  const session = await fetchSessionUser(token, config, deps.fetch, 'categorize');
+  if ('error' in session) return fail(session.error === 'unauthorized' ? 401 : 502, session.error);
+  if (session.user.user_metadata?.ai_consent_version !== LEGAL_VERSION) return fail(403, 'consent-required');
   return null;
 }
 
 async function readRequest(request: Request): Promise<CategorizeRequest | Response> {
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-    return fail(400, 'invalid-request');
-  }
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) return fail(413, 'too-large');
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return fail(413, 'too-large');
-    body = JSON.parse(text);
-  } catch {
-    return fail(400, 'invalid-request');
-  }
-  const parsed = requestSchema.safeParse(body);
+  const read = await readJsonBody(request, MAX_BODY_BYTES);
+  if ('error' in read) return fail(read.error === 'too-large' ? 413 : 400, read.error);
+  const parsed = requestSchema.safeParse(read.body);
   return parsed.success ? parsed.data : fail(400, 'invalid-request');
 }
 
@@ -183,7 +133,7 @@ export async function handleCategorize(
   env: Env,
   deps: Dependencies = defaultDependencies,
 ): Promise<Response> {
-  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
+  const token = readBearerToken(request);
   if (!token) return fail(401, 'unauthorized');
 
   const config = readConfig(env);

@@ -32,7 +32,7 @@ The images come from the real app, with made-up sample data: `npm run screenshot
 
 ## Why it's different
 
-- **Real privacy**: client-side E2E encryption. No server ever sees your data (the one opt-in exception is AI categorization, below), no telemetry, no analytics. The key that opens your data only exists in memory while you're logged in — including in cloud mode, where the server stores ciphertext only.
+- **Real privacy**: client-side E2E encryption. No server ever sees your data (the opt-in exceptions are AI categorization and the site owner's bank sync, below), no telemetry, no analytics. The key that opens your data only exists in memory while you're logged in — including in cloud mode, where the server stores ciphertext only.
 - **Local by default**: without the Supabase variables, the build contains no cloud code at all (a guard at the end of the build checks this).
 - **Renewable recovery kit**: 12 words with a short id and a printable sheet. Generating a new kit rotates the data key and really invalidates the previous one.
 - **Encrypted backup**: exports a `.financas.enc` file that opens with the kit **or** with the account password as it was at export time. There is no separate backup password anymore.
@@ -238,7 +238,7 @@ Password -----+--> PBKDF2-SHA256 (600k iterations) --> master
 
 ## What it doesn't do
 
-- It's not open banking: it doesn't connect directly to your bank.
+- It doesn't connect the bank accounts of the people who use the site: data comes in through files. The exception is the site owner, who can turn on an optional, read-only sync through Pluggy (Open Finance), off by default and cloud mode only. Pluggy then sees and keeps the owner's statement and invoices, which pass in plain text through the Cloudflare function. The app never moves money or asks for a bank password.
 - **In local mode it sends nothing to any server.** In cloud mode it sends only ciphertext the server cannot open, unless you turn on **AI categorization** (off by default, **Regras** tab): the descriptions you tick, with document numbers, emails, phones and long numbers masked, then go in plain text to Anthropic's API, which keeps them for up to 30 days by default (longer in exceptions such as policy violations or legal requirements) and does not train on them without permission. Setup (in Portuguese): [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md).
 - It doesn't recover data automatically via email: email only restores account access.
 - It doesn't merge edits from two devices automatically: on a conflict, you choose which version stays.

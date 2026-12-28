@@ -2,10 +2,10 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { CloudError } from './errors';
 import type {
   AccountKdf,
-  AiConsentRecord,
   CloudAuthEvent,
   CloudBackend,
   CloudUser,
+  FeatureConsentRecord,
   KeyHistoryRow,
   KitWrap,
   NewVaultRow,
@@ -164,9 +164,23 @@ export function createSupabaseBackend(client: SupabaseClient): CloudBackend {
       return typeof version === 'string' ? version : null;
     },
 
-    async setAiConsent(record: AiConsentRecord | null) {
+    async setAiConsent(record: FeatureConsentRecord | null) {
       const { error } = await client.auth.updateUser({
         data: { ai_consent_version: record?.version ?? null, ai_consent_at: record?.acceptedAt ?? null },
+      });
+      if (error) throw toCloudAuthError(error);
+    },
+
+    async getBankConsentVersion() {
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session) return null;
+      const version: unknown = data.session.user.user_metadata?.bank_consent_version;
+      return typeof version === 'string' ? version : null;
+    },
+
+    async setBankConsent(record: FeatureConsentRecord | null) {
+      const { error } = await client.auth.updateUser({
+        data: { bank_consent_version: record?.version ?? null, bank_consent_at: record?.acceptedAt ?? null },
       });
       if (error) throw toCloudAuthError(error);
     },

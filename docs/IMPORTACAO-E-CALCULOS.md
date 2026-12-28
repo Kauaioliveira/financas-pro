@@ -12,6 +12,7 @@ As regras foram conferidas no código-fonte. Quem mantém o projeto encontra, no
 - **Compras abertas** são as compras cuja fatura vence depois do mês que você está vendo. Elas aparecem separadas e ficam fora do total de gastos do mês.
 - No extrato bancário, o **pagamento da fatura** e os lançamentos do tipo **Crédito** ficam fora dos gastos. O cartão já é contado pela fatura, então contar os dois duplicaria o valor.
 - Ao importar, o app ignora lançamentos que já estão salvos. Lançamentos idênticos vindos do mesmo arquivo são mantidos.
+- Na [sincronização com o banco](#sincronizar-com-o-banco-só-para-o-dono-do-site), o estorno diminui a fatura e vale o total oficial do banco.
 
 ---
 
@@ -54,7 +55,7 @@ A pré-visualização da importação mostra essa distribuição antes de salvar
 
 ### Quando a fatura entra nos gastos
 
-O valor que entra nos gastos do mês é o **total da fatura** que vence naquele mês. O total é a soma das compras importadas para aquela fatura. Não conta o total impresso no PDF do banco (veja [Limitações](#5-limitações-conhecidas)).
+O valor que entra nos gastos do mês é o **total da fatura** que vence naquele mês. O total é a soma das compras importadas para aquela fatura. Não conta o total impresso no PDF do banco (veja [Limitações](#5-limitações-conhecidas)). A exceção é a fatura trazida pela sincronização com o banco, que usa o total oficial.
 
 Marcar a fatura como paga **não muda** o mês nem o valor dos gastos. Uma fatura que venceu em setembro e não foi marcada como paga continua contando em setembro.
 
@@ -178,6 +179,32 @@ Erros comuns:
 | "Envie a fatura em CSV ou PDF. Arquivos OFX e QFX são de extrato bancário…" | OFX/QFX vão na aba **Importar Extrato**. |
 | "O cartão <nome> está configurado para aceitar só …" | Envie no formato aceito ou clique em **Editar cartão** e marque o outro formato. |
 
+### Sincronizar com o banco (só para o dono do site)
+
+No modo nuvem, o responsável pelo site pode trazer conta e cartões direto do banco, sem arquivo. O painel **Sincronizar com o banco** fica no topo da aba **Importar Extrato**, vem desligado e não aparece para outras contas. A configuração está em [`docs/deploy/cloudflare.md`](deploy/cloudflare.md#sincronização-com-o-banco-opcional).
+
+1. Ligue o recurso, depois de ler o que muda na privacidade, e clique em **Sincronizar**.
+2. Na primeira vez, diga para onde vai cada conta (um cartão, um banco da lista ou **Não trazer**) e **a partir de que dia** trazer. A sugestão é o dia seguinte ao último lançamento que já existe ali, para não repetir o que veio por arquivo.
+3. Confira a pré-visualização e desmarque o que não quiser. Nada foi salvo ainda.
+4. Clique em **Adicionar**. Se algo ficou em **Outros**, o botão **Organizar com IA** leva à aba **Regras**.
+
+O que muda na conta, em relação aos arquivos:
+
+| Caso | Regra |
+|---|---|
+| Estorno no cartão | Entra como **Estorno** e **diminui** a fatura e a categoria |
+| Pagamento da fatura visto no cartão | Não é compra e não entra. A pré-visualização mostra quantos foram reconhecidos, pelo texto ou por ter o valor e a data (até 3 dias) de um pagamento da fatura |
+| Pagamento da fatura visto na conta | Entra como **Pagamento de Fatura**, fora dos gastos. É reconhecido pelo texto ou por ter o mesmo valor, até 3 dias de distância. Cada pagamento explica **uma** saída só |
+| Saída que já estava no app e parece esse pagamento | A pré-visualização oferece corrigir. Desmarcada, continua como gasto e não é perguntada de novo |
+| Pagamento de uma fatura que **não está** no app (anterior à data de início) | Continua como gasto quando só o valor o liga à fatura: é o único registro dela |
+| Tipo na conta | Nunca é **Crédito**: o banco informa que é a conta. **Aplicar**, na aba **Regras**, não desfaz |
+| Agendamento na conta | Não entra enquanto não acontece |
+| Compra da fatura aberta e parcela futura | Entra como **Provisória**. Nas próximas vezes é atualizada, ou trocada se o banco não a trouxer mais |
+| Fatura fechada | Valem o total, o fechamento e o vencimento do banco. A diferença até a soma das compras aparece como **Ajustes da fatura**: encargos, saldo anterior ou compra que não está no app |
+| Fatura sem nenhuma compra no app | Conta pelo total do banco |
+
+O que você desmarca, ou apaga depois na aba **Transações**, não volta. As próximas sincronizações releem 45 dias, para pegar o que o banco lançou atrasado. Uma provisória só é retirada quando a conexão está atualizada, todas as páginas foram lidas e veio alguma coisa. Um lançamento que não seja provisório nunca é retirado.
+
 ### Trocar de aba no meio da importação
 
 A pré-visualização (de extrato ou de fatura) fica guardada **só na memória** enquanto você navega entre as abas. Ela nunca é gravada no navegador em texto legível. Ao voltar para a aba, a importação continua de onde parou.
@@ -216,9 +243,9 @@ Depois de importar, a mensagem de resultado diz quantos lançamentos foram ignor
 
 ## 5. Limitações conhecidas
 
-### Estorno na fatura aumenta o total
+### Estorno na fatura importada por arquivo aumenta o total
 
-O leitor de fatura (CSV e PDF) transforma todo valor em positivo antes de decidir se a linha é compra. Um estorno ou crédito que não caia nos textos descartados (como `ESTORNO LOJA X -100,00`) entra como **compra de R$ 100,00**. O total fica R$ 200,00 acima do real: soma 100 em vez de subtrair 100. A exceção é `estorno de pagamento`, que é descartado.
+Vale só para CSV e PDF; na sincronização com o banco, o estorno diminui a fatura. O leitor de fatura (CSV e PDF) transforma todo valor em positivo antes de decidir se a linha é compra. Um estorno ou crédito que não caia nos textos descartados (como `ESTORNO LOJA X -100,00`) entra como **compra de R$ 100,00**. O total fica R$ 200,00 acima do real: soma 100 em vez de subtrair 100. A exceção é `estorno de pagamento`, que é descartado.
 
 **Como perceber:** na pré-visualização, procure linhas com "estorno", "crédito" ou "devolução" na descrição.
 **O que fazer:** hoje não há como remover uma compra de cartão depois de importada. Se o estorno já entrou, a única saída é **Resetar dados** (ícone de lixeira no topo), que apaga tudo, e importar de novo. Antes de confirmar a importação, a opção é editar o CSV e tirar a linha do estorno.
@@ -270,6 +297,13 @@ Uma transferência de uma conta sua para outra aparece como gasto (Transferênci
 
 O card **Saídas** da aba **Transações** soma todo valor negativo exceto pagamento de fatura, **incluindo** lançamentos do tipo Crédito. Por isso pode mostrar mais do que **Saídas em conta** no Dashboard.
 
+### Sincronização com o banco
+
+- **Saldo anterior conta nos dois meses.** Se você paga só parte de uma fatura, o que faltou vem somado no total oficial da seguinte. Como cada mês usa o total oficial, essa parte aparece nas duas.
+- **Depois de reconectar o banco**, todos os ids mudam. O que é igual é reconhecido pelo conteúdo, mas o que você tinha desmarcado pode aparecer de novo, e uma provisória antiga que o banco não traz mais fica no app.
+- **Arquivo depois da sincronização pode duplicar.** O banco costuma escrever a descrição de um jeito no arquivo e de outro na sincronização, e a comparação é pelo texto. Escolha um caminho por conta.
+- **Pagamento sem nome.** Um crédito no cartão que não diz que é pagamento, e que não bate com nenhum pagamento da fatura, aparece como **Estorno**. Confira os estornos na pré-visualização e desmarque o que não for.
+
 ### Bancos suportados
 
 A lista de bancos tem nove opções: Neon, Mercado Pago, Banrisul, Nubank, Itaú, Bradesco, Santander, Caixa e Banco do Brasil.
@@ -290,7 +324,9 @@ O leitor de fatura procura colunas (CSV) ou linhas (PDF) com data, descrição e
 |---|---|---|
 | Fatura de cada compra, fechamento e vencimento | `src/utils/credit.ts` | `getCardCycleMonth`, `getInvoiceCloseDate`, `getInvoiceDueDate`, `buildCardPurchase` |
 | Status da fatura (aberta, fechada, paga) | `src/utils/credit.ts` | `getInvoiceStatus` |
-| Montagem das faturas e total | `src/context/FinanceContext.tsx` | `recalculateInvoices` |
+| Montagem das faturas e total, estorno e fatura oficial | `src/utils/credit.ts` | `recalculateInvoices`, `purchaseValue`, `placeOnOfficialBills` |
+| Detalhamento por categoria e "Ajustes da fatura" | `src/utils/breakdown.ts` | `createExpenseBreakdown`, `adjustmentEntries` |
+| Sincronização com o banco: o que entra, atualiza e sai | `src/lib/bank/sync.ts` | `planBankSync`, `commitBankSync`, `splitCardEntries`, `suggestCutoff` |
 | Faturas do mês | `src/context/FinanceContext.tsx` | `getCardInvoicesByMonth` |
 | Compras abertas | `src/context/FinanceContext.tsx` | `getOpenPurchasesForMonth`, `getCardMonthSnapshot` |
 | Gastos do extrato no mês | `src/context/FinanceContext.tsx` | `getMonthExpenseTransactions` |

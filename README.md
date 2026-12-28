@@ -102,7 +102,7 @@ Todas são **públicas**: vão para o JavaScript do navegador. Modelo completo e
 | `VITE_FORCE_LOCAL` | não | `true` força o modo local mesmo com as duas acima preenchidas. |
 | `VITE_APP_MODE` | não | Chave antiga mantida por compatibilidade: `local` força o modo local. |
 
-A categorização com IA usa variáveis **do servidor** (`ANTHROPIC_API_KEY`, secreta, e `ANTHROPIC_MODEL`, opcional), que não entram no build: veja [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md#categorização-com-ia-opcional).
+A categorização com IA usa variáveis **do servidor** (`ANTHROPIC_API_KEY`, secreta, e `ANTHROPIC_MODEL`, opcional), que não entram no build: veja [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md#categorização-com-ia-opcional). A sincronização com o banco também: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` e `BANK_OWNER_USER_ID` ([como configurar](docs/deploy/cloudflare.md#sincronização-com-o-banco-opcional)).
 
 O build **falha** se `VITE_SUPABASE_ANON_KEY` contiver uma chave secreta (`sb_secret_...` ou um JWT `service_role`), e a guarda de bundle recusa um `dist` que contenha uma delas.
 
@@ -112,6 +112,7 @@ Publicar: [`docs/deploy/supabase.md`](docs/deploy/supabase.md) (banco, autentica
 
 - **Extrato bancário** (aba **Importar Extrato**): CSV, OFX e QFX com um leitor genérico para qualquer banco da lista; PDF com texto selecionável só de Neon e Banrisul.
 - **Fatura do cartão de crédito** (aba **Cartão de Crédito** → **Importar fatura**): CSV ou PDF com texto selecionável, com um leitor genérico para qualquer banco. Antes de salvar, a pré-visualização mostra em qual fatura cada compra cai e em que mês o total entra nos gastos.
+- **Sincronização com o banco** (opcional, desligada por padrão, só no modo nuvem e só para o dono do site): traz conta, compras, estornos e faturas oficiais pela Pluggy (Open Finance), com pré-visualização antes de gravar. Quem publica o site configura as próprias credenciais.
 - **Lançamentos repetidos**: ao importar, o app ignora o que já está salvo e lista o que foi ignorado. Lançamentos idênticos no mesmo arquivo são mantidos.
 - **Rascunho entre abas**: a pré-visualização de uma importação continua lá se você trocar de aba. Ela fica só em memória e é descartada ao sair da conta ou recarregar a página.
 - **Kit de recuperação** com id curto e folha imprimível, criado junto com a conta (no cadastro, no modo local; em **Configurar cofre**, no modo nuvem) e renovável em Configurações.
@@ -240,8 +241,8 @@ Senha --------+--> PBKDF2-SHA256 (600k iterações) --> master
 
 ## O que o app não faz
 
-- Não é open banking: não conecta diretamente ao seu banco.
-- **No modo local, não envia nada a servidor nenhum.** No modo nuvem, envia apenas texto cifrado que o servidor não consegue abrir, a menos que você ligue a categorização com IA (as descrições marcadas vão em texto aberto para a Anthropic, que as retém por até 30 dias por padrão).
+- Não conecta o banco de quem usa o site: a entrada é por arquivo. A exceção é o dono do site, que pode ligar a sincronização pela Pluggy. O app nunca movimenta dinheiro nem pede a senha do banco.
+- **No modo local, não envia nada a servidor nenhum.** No modo nuvem, envia apenas texto cifrado que o servidor não consegue abrir, a menos que você ligue a categorização com IA (as descrições marcadas vão em texto aberto para a Anthropic, que as retém por até 30 dias por padrão). Se o dono do site ligar a sincronização com o banco, a Pluggy vê e guarda o extrato e as faturas dele, que passam em claro pela função na Cloudflare.
 - Não recupera dados automaticamente por e-mail: o e-mail devolve só o acesso à conta.
 - Não resolve sozinho toda edição simultânea: o app junta as alterações dos dois aparelhos por registro, mas quando os dois mudaram o mesmo registro fica o deste aparelho, e quando a fusão não é possível você escolhe qual versão fica.
 - Não permite trocar o e-mail de uma conta.

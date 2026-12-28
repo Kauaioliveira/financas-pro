@@ -168,8 +168,24 @@ describe('mergeVaults: every collection', () => {
       card_purchases: [{ id: 'p1', amount: -30 }],
       rules: [{ id: 'r1', match: 'uber', category: 'Transporte' }],
       budgets: [],
+      bank_links: [],
+      bank_bills: [],
     });
     expect(merged.conflicts).toBe(0);
+  });
+
+  it('merges bank links and bills by id, keeping the ignored ids of both devices', () => {
+    const link = { id: 'l1', cutoff: '2026-11-01', lastSyncedAt: null, ignoredIds: ['t0'] };
+    const base = { bank_links: [link], bank_bills: [] };
+    const local = { bank_links: [{ ...link, ignoredIds: ['t0', 't1'] }], bank_bills: [{ id: 'f1', total: 10 }] };
+    const remote = {
+      bank_links: [{ ...link, lastSyncedAt: '2026-12-01T10:00:00Z', ignoredIds: ['t0', 't2'] }],
+      bank_bills: [{ id: 'f2', total: 20 }],
+    };
+
+    const merged = mergeVaults(base, local, remote)!;
+    expect(merged.data.bank_bills).toEqual([{ id: 'f1', total: 10 }, { id: 'f2', total: 20 }]);
+    expect(merged.data.bank_links).toMatchObject([{ id: 'l1', ignoredIds: ['t0', 't1', 't2'] }]);
   });
 
   it('merges budgets by id: a limit set on each device keeps both, the same category keeps this device', () => {
@@ -196,9 +212,9 @@ describe('mergeVaults: every collection', () => {
     expect(merged.conflicts).toBe(1);
   });
 
-  it('always answers with the six collections, even for an empty vault', () => {
+  it('always answers with every collection, even for an empty vault', () => {
     const merged = mergeVaults({}, {}, {})!;
-    expect(merged.data).toEqual({ transactions: [], cards: [], card_purchases: [], invoices: [], rules: [], budgets: [] });
+    expect(merged.data).toEqual({ transactions: [], cards: [], card_purchases: [], invoices: [], rules: [], budgets: [], bank_links: [], bank_bills: [] });
   });
 
   it('merges a key the app does not know yet, keeping the local side on a conflict', () => {

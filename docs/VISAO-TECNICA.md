@@ -14,7 +14,9 @@ ficam as decisões, o que elas custaram e onde o sistema para.
 Em três: é um SPA React que roda inteiro no navegador. Os dados são cifrados
 com AES-256-GCM antes de qualquer gravação, e a chave que os abre só existe em
 memória durante a sessão. O modo nuvem é opcional e, quando desligado, o código
-de nuvem não entra no arquivo publicado.
+de nuvem não entra no arquivo publicado. Só dois recursos opcionais fogem da
+frase acima, e vêm desligados: a IA e a sincronização com o banco (veja
+**Limites conhecidos**).
 
 ---
 
@@ -198,10 +200,15 @@ Documentar o que o sistema **não** faz vale mais que fingir que faz tudo.
 - **Sem "esqueci a senha" clássico.** É consequência direta da Decisão 1: sem
   chave, não há recuperação. Só o kit resolve.
 - **Nada de análise no servidor.** Todo cálculo roda no cliente, porque o
-  servidor não tem acesso aos dados em texto legível.
+  servidor não tem acesso aos dados em texto legível. Há duas exceções, opcionais
+  e desligadas por padrão, em que dados passam em claro por uma função sem serem
+  guardados: a categorização com IA (as descrições marcadas vão para a Anthropic)
+  e a sincronização com o banco (extrato e faturas vêm da Pluggy, só para o dono
+  do site).
 - **PBKDF2 em vez de Argon2id** — ver o trade-off na Decisão 2.
-- **Todas as variáveis de ambiente são públicas**: vão para o JavaScript do
-  navegador. Por isso a guarda que recusa chave secreta no bundle.
+- **Todas as variáveis `VITE_` são públicas**: vão para o JavaScript do
+  navegador. Por isso a guarda que recusa chave secreta no bundle. As da IA e do
+  banco ficam só no servidor, sem esse prefixo.
 
 ---
 

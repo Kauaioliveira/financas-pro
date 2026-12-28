@@ -27,7 +27,7 @@ import {
 import { useFinance } from '../context/useFinance';
 import type { ExpenseBreakdown, ExpenseBreakdownItem } from '../types';
 import { formatCurrency, formatDate, getMonthLabel } from '../utils/parser';
-import { mergeCategoryItems } from '../utils/projection';
+import { defaultMonth, mergeCategoryItems } from '../utils/projection';
 import { SpendingCharts } from './SpendingCharts';
 import { BudgetSummary } from './BudgetSummary';
 
@@ -52,7 +52,7 @@ function mergeBreakdowns(breakdowns: ExpenseBreakdown[]): ExpenseBreakdown {
     byCategory,
     byType,
     topMerchants,
-    largestCategory: byCategory[0] || null,
+    largestCategory: byCategory[0]?.amount >= 0 ? byCategory[0] : null,
     total,
   };
 }
@@ -68,9 +68,10 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
     getCardMonthSnapshot,
   } = useFinance();
   const months = getAvailableMonths();
-  const [selectedMonthState, setSelectedMonth] = useState(months[0] || '');
+  const latestMonth = defaultMonth(months);
+  const [selectedMonthState, setSelectedMonth] = useState(latestMonth);
   const [filter, setFilter] = useState<DashboardFilter>('all');
-  const selectedMonth = months.includes(selectedMonthState) ? selectedMonthState : months[0] || '';
+  const selectedMonth = months.includes(selectedMonthState) ? selectedMonthState : latestMonth;
 
   const summary = useMemo(
     () => (selectedMonth ? getMonthSummary(selectedMonth) : null),
@@ -94,7 +95,7 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
   );
 
   const chartData = useMemo(() => {
-    const subset = months.slice(0, 6).reverse();
+    const subset = months.filter(month => month <= latestMonth).slice(0, 6).reverse();
     const years = new Set(subset.map(m => m.slice(0, 4)));
     const crossYear = years.size > 1;
 
@@ -109,7 +110,7 @@ export function Dashboard({ onOpenBudget }: { onOpenBudget?: () => void } = {}) 
         gastos: monthSummary.totalGastos,
       };
     });
-  }, [getMonthSummary, months]);
+  }, [getMonthSummary, months, latestMonth]);
 
   const breakdownViews = useMemo(() => {
     if (!bankBreakdown || !cardBreakdown) return [];

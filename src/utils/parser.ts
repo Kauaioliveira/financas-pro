@@ -3,7 +3,7 @@ import { format, isValid, parse } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
-import type { CardAccount, CardImportFormat, CardPurchase, Transaction } from '../types';
+import type { CardAccount, CardPurchase, Transaction } from '../types';
 import { categorizeTransaction, guessCategory } from './categorize';
 import { buildCardPurchase } from './credit';
 
@@ -478,7 +478,7 @@ function parseGenericCardCSV(csvText: string, context: CardParserContext): Parse
   }
 
   return result.data
-    .map((row: CSVRow) => {
+    .map((row: CSVRow): ParsedCardPurchaseInput | null => {
       const description = (row[descCol] || '').trim();
       const parsedDate = parseDateSmart(row[dateCol] || '', cardCsvCtx);
       const amount = Math.abs(parseAmount(row[amountCol] || ''));
@@ -492,7 +492,7 @@ function parseGenericCardCSV(csvText: string, context: CardParserContext): Parse
         description,
         amount,
         category: guessCategory(description),
-        sourceFormat: 'csv' as CardImportFormat,
+        sourceFormat: 'csv',
         sourceName: context.fileName,
       };
     })

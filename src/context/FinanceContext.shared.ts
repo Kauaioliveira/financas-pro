@@ -1,5 +1,7 @@
 import { createContext } from 'react';
 import type {
+  BankBill,
+  BankLink,
   CardAccount,
   CardExpenseBreakdown,
   CardInvoice,
@@ -15,6 +17,7 @@ import type {
 } from '../types';
 import type { ImportMergeResult } from '../utils/importMerge';
 import type { ReviewResult, ReviewRow } from '../lib/ai/review';
+import type { BankSyncInput, BankSyncSummary } from '../lib/bank/sync';
 
 export interface FinanceContextType {
   transactions: Transaction[];
@@ -39,6 +42,12 @@ export interface FinanceContextType {
   reapplyCategories: () => void;
   /** Aplica o que foi marcado na revisão das sugestões da IA (categorias, regras e tipos). */
   applyCategoryReview: (rows: ReviewRow[]) => Pick<ReviewResult, 'categorized' | 'retyped' | 'rulesSaved'>;
+  /** Contas ligadas à sincronização com o banco (só no modo nuvem). */
+  bankLinks: BankLink[];
+  /** Faturas oficiais trazidas do banco. */
+  bankBills: BankBill[];
+  /** Grava de uma vez o que foi lido do banco, menos os itens desmarcados. */
+  applyBankSync: (input: BankSyncInput, unchecked: ReadonlySet<string>) => BankSyncSummary;
   clearAll: () => void;
   exportFinanceBackup: () => string;
   importFinanceBackup: (jsonString: string) => void;
