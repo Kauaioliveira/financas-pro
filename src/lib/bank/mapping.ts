@@ -222,6 +222,8 @@ export function configureAccounts({
     const told = nearby.map(item => answers[item.id]?.bankId).find(Boolean);
     const bank =
       BANKS.find(item => item.id === answer.bankId) ??
+      // A new card is none of those here: one registered with the wrong bank must not say its bank.
+      (answer.target === NEW_CARD ? identifyBank(account, neighbors, []) : null) ??
       identifyBank(account, neighbors, data.cards) ??
       BANKS.find(item => item.id === told) ??
       null;
@@ -283,6 +285,11 @@ export function configureAccounts({
     else if (target === NEW_CARD && !bank) question = 'bank';
     else if (target === NEW_CARD && !dueDay) question = 'due';
 
+    const suggested = suggestCutoffFor(account, target, data);
+    // The date came from what the old bank or card had here: it must not hold back the new one.
+    const redirected =
+      answer.target !== undefined && target !== IGNORE && link && !link.ignored && target !== (link.cardId ?? link.bankName);
+
     const digits = account.lastDigits ? ` final ${account.lastDigits}` : '';
     const choice: AccountChoice = {
       account,
@@ -291,7 +298,7 @@ export function configureAccounts({
       bankId: bank?.id ?? '',
       closingDay,
       dueDay,
-      cutoff: answer.cutoff ?? link?.cutoff ?? suggestCutoffFor(account, target, data),
+      cutoff: answer.cutoff ?? (link && !(redirected && suggested < link.cutoff) ? link.cutoff : suggested),
       cutoffEdited: answer.cutoff !== undefined,
       ...(closingOrigin ? { closingOrigin } : {}),
       ...(dueOrigin ? { dueOrigin } : {}),
