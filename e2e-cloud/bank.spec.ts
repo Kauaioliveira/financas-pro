@@ -442,6 +442,66 @@ test('banco: MeuPluggy, sem data de fechamento, nada a preencher', async ({ brow
   await context.close();
 });
 
+test('banco: PicPay entra sem perguntas, e quem tinha respondido "Não trazer" muda de ideia', async ({ browser }) => {
+  test.slow();
+  const { page, context, pluggy } = await openApp(browser);
+  pluggy.item = { ...pluggy.item, connector: { name: 'MeuPluggy' } };
+  pluggy.accounts = [
+    { id: BANK_ACCOUNT, type: 'BANK', name: 'Conta', number: '0001/99876-5', bankData: { transferNumber: '380/0001/99876-5' }, creditData: null },
+    { id: CARD_ACCOUNT, type: 'CREDIT', name: 'gold', number: '5678', creditData: { balanceDueDate: '2027-01-10T00:00:00.000Z', balanceCloseDate: null } },
+  ];
+  threeBills(pluggy);
+
+  const panel = await firstPreview(page);
+  const account = panel.getByRole('group', { name: 'Conta PicPay final 8765' });
+  const card = panel.getByRole('group', { name: 'Cartão PicPay final 5678' });
+  await expect(account).toContainText('Vai para PicPay · a partir de 01/10');
+  await expect(card).toContainText('Cartão novo "PicPay final 5678" · fecha dia 3 · vence dia 10');
+  await expect(panel.getByRole('combobox')).toHaveCount(0);
+  await expectFitsPhone(page);
+  await panel.getByRole('button', { name: 'Cancelar' }).click();
+
+  // A connection that answers with nothing says so.
+  const found = pluggy.accounts;
+  pluggy.accounts = [];
+  await panel.getByRole('button', { name: 'Sincronizar', exact: true }).click();
+  await expect(panel.getByRole('list', { name: 'Avisos' })).toContainText(
+    'MeuPluggy: a Pluggy não trouxe nenhuma conta nem cartão desta conexão.',
+  );
+  await panel.getByRole('button', { name: 'Cancelar' }).click();
+  await panel.getByText('Como trazer outro banco').click();
+  await expect(panel.getByRole('link', { name: 'passport.pluggy.ai' })).toBeVisible();
+  await expectFitsPhone(page);
+
+  // The account is left out first, and brought in the next sync.
+  pluggy.accounts = found;
+  await panel.getByRole('button', { name: 'Sincronizar', exact: true }).click();
+  await account.getByRole('button', { name: 'Alterar' }).click();
+  await expect(account.getByLabel('Vai para o banco').getByRole('option', { name: 'Outro banco' })).toHaveCount(1);
+  await account.getByLabel('Vai para o banco').selectOption('ignore');
+  await panel.getByRole('button', { name: 'Adicionar 6 lançamentos' }).click();
+  await expect(panel).toContainText('6 compras no cartão');
+
+  await panel.getByRole('button', { name: 'Sincronizar', exact: true }).click();
+  await expect(account).toContainText('Não trazer');
+  await account.getByRole('button', { name: 'Alterar' }).click();
+  await account.getByLabel('Vai para o banco').selectOption('PicPay');
+  await expect(account).toContainText('Vai para PicPay · a partir de 01/10');
+  await panel.getByRole('button', { name: 'Adicionar 1 lançamento' }).click();
+  await expect(panel).toContainText('1 lançamento da conta');
+  await expectMonth(page, '2026-12', { 'Entradas': 'R$ 3.000,00', 'Faturas no mês': 'R$ 90,00' });
+
+  // The list for files has it too, and the search ignores accents.
+  await goTo(page, /importar/i);
+  await page.getByRole('button', { name: /^escolher$/i }).click();
+  await page.getByPlaceholder('Buscar banco...').fill('efi');
+  await expect(page.getByTitle('Selecionar Efí Bank')).toBeVisible();
+  await page.getByPlaceholder('Buscar banco...').fill('picpay');
+  await page.getByTitle('Selecionar PicPay').click();
+  await expect(page.getByPlaceholder('Buscar banco...')).toHaveCount(0);
+  await context.close();
+});
+
 test('banco: o que já veio de arquivo é reconhecido, e o arquivo depois do banco não duplica', async ({ browser }) => {
   test.slow();
   const { page, context } = await openApp(browser);

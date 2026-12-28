@@ -6,7 +6,7 @@ import { useFinance } from '../../context/useFinance';
 import { BankError, fetchBankStatus, fetchConnections, readAccounts } from '../../lib/bank/client';
 import type { AccountsRead, ConnectionFailure } from '../../lib/bank/client';
 import type { BankStatus } from '../../lib/bank/contract';
-import { describeAccount } from '../../lib/bank/describe';
+import { connectionWarnings, describeAccount } from '../../lib/bank/describe';
 import { identifyBank } from '../../lib/bank/identify';
 import {
   IGNORE,
@@ -53,27 +53,8 @@ interface Review {
 
 type Step = { name: 'idle' } | Review | { name: 'done'; summary: BankSyncSummary; warnings: string[] };
 
-const PROBLEMS = {
-  expired:
-    'a autorização venceu ou foi recusada pelo banco. Conecte de novo no site da Pluggy e troque o id da conexão na Cloudflare. O que já está aqui não muda.',
-  'not-updated': 'a Pluggy ainda não atualizou os dados do banco. O que veio pode estar incompleto, e nada será removido.',
-};
-
 function newCardId(): string {
   return `card-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-function connectionWarnings({ connections, failures }: Found): string[] {
-  return [
-    ...failures.map(({ position, message }) => `Conexão ${position}: ${message}`),
-    ...connections.flatMap(({ institution, problem, consentExpiresAt }) => {
-      if (problem === 'expiring') {
-        const day = new Date(consentExpiresAt!).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-        return [`${institution}: a autorização vence em ${day}. Renove no site da Pluggy antes disso.`];
-      }
-      return problem ? [`${institution}: ${PROBLEMS[problem]}`] : [];
-    }),
-  ];
 }
 
 function readingWarnings({ failures, billsProblems }: AccountsRead): string[] {
@@ -475,6 +456,24 @@ export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
               Busca o extrato e as faturas do banco. Você confere tudo antes de entrar.
               {lastSync && ` Dados do banco até ${new Date(lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`}
             </p>
+          )}
+          {step.name === 'idle' && (
+            <details className="mt-2 text-xs leading-5 text-slate-400">
+              <summary className="cursor-pointer font-semibold text-slate-300">Como trazer outro banco</summary>
+              <p className="mt-1 [overflow-wrap:anywhere]">
+                Conecte-o em{' '}
+                <a
+                  href="https://passport.pluggy.ai"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-4 hover:text-cyan-200"
+                >
+                  passport.pluggy.ai
+                </a>
+                , libere-o em Acesso via API → Conexões na API e acrescente o id da conexão na configuração do site (
+                <code>docs/deploy/cloudflare.md</code>). São até 5 conexões.
+              </p>
+            </details>
           )}
           <button
             type="button"

@@ -158,19 +158,18 @@ aparecendo no modo nuvem e avisa que o recurso não está configurado.
 
 ## Sincronização com o banco (opcional)
 
-Traz o extrato e as faturas do **dono do site** pela [Pluggy](https://www.pluggy.ai), empresa que presta
-o serviço de Open Finance. Só existe no modo nuvem, vem desligada, e nenhuma outra conta vê o painel: a
-função confere o token do Supabase, o id do dono e o aceite **antes** de qualquer chamada à Pluggy.
+Traz o extrato e as faturas do **dono do site** pelo [Pluggy Passport](https://passport.pluggy.ai), o
+acesso pessoal da Pluggy, empresa que presta o serviço de Open Finance. Só existe no modo nuvem, vem
+desligada, e nenhuma outra conta vê o painel: a função confere o token do Supabase, o id do dono e o aceite **antes** de qualquer chamada à Pluggy.
 
 ### O que configurar
 
 1. Leia a seção **Sincronização com o banco** da política de privacidade (`src/lib/legal/documents.ts`).
    Se você mudar o fluxo ou o fornecedor, mude o texto e `LEGAL_VERSION`.
-2. Crie a conta em [pluggy.ai/meu-pluggy](https://www.pluggy.ai/meu-pluggy) e conecte cada banco por lá.
-   A autorização é dada no site do banco; o FinançasPro nunca vê a senha.
-3. Anote as credenciais de acesso à API (id do cliente e segredo) e o id de cada conexão, que aparece no
-   Passport em **Acesso via API → Conexões na API**.
-   <!-- VERIFICAR: os nomes dos menus da Pluggy e o lugar das credenciais não foram conferidos no painel. -->
+2. Crie a conta em [passport.pluggy.ai](https://passport.pluggy.ai) e conecte cada banco em
+   **Carteira → Adicionar conexão**. A autorização é dada no site do banco; o FinançasPro nunca vê a senha.
+3. Em **Acesso via API**, anote as credenciais (id do cliente e segredo; o segredo se gera em **Gerar novo
+   secret**). Em **Conexões na API**, marque cada conexão como disponível na API e copie o `itemId` dela.
 4. Pegue o id do seu usuário no Supabase: **Authentication → Users**, abra o seu e-mail e copie o
    **User UID**.
    <!-- VERIFICAR: o nome do campo no painel do Supabase não foi conferido. -->
@@ -217,10 +216,25 @@ não aparece, o id em `BANK_OWNER_USER_ID` não é o da conta em que você entro
 Os logs da função (painel do deploy → **Functions**) começam com `bank:` e trazem só o status. Extrato,
 ids, tokens e chaves não são registrados.
 
+### Acrescentar um banco
+
+Conexão nova **não** entra sozinha: a API de acesso pessoal
+[não lista as conexões](https://github.com/pluggyai/meu-pluggy), então o id de cada uma é informado à mão.
+
+1. No [Passport](https://passport.pluggy.ai), **Carteira → Adicionar conexão** e autorize no banco.
+2. **Acesso via API → Conexões na API**: marque a conexão nova como disponível na API.
+3. Copie o `itemId` que aparece ali. O id mostrado na Carteira é outro e não serve.
+4. No projeto do Pages, some o id em `PLUGGY_ITEM_IDS`, separado por vírgula dos que já estão lá. São no
+   máximo **5**. A variável é cifrada e não mostra o valor atual: informe a lista **inteira** de novo.
+5. Faça um **novo deploy** e, no app, clique em **Sincronizar**.
+
+O app reconhece sozinho os bancos da lista dele (`src/data/banks.ts`). Se perguntar de qual banco é a conta
+e ele não estiver lá, escolha **Outro banco**. Conexão que responde sem conta nem cartão aparece como aviso.
+
 ### Manutenção
 
-- **A cada 180 dias, o segredo.** Gere outro no painel da Pluggy, troque `PLUGGY_CLIENT_SECRET` e faça um
-  novo deploy. O app avisa quando ele venceu.
+- **A cada 180 dias, o segredo.** Gere outro em **Acesso via API → Gerar novo secret**, troque
+  `PLUGGY_CLIENT_SECRET` e faça um novo deploy. O app avisa quando ele venceu.
 - **A cada ano, a autorização de cada banco.** O app avisa quando faltam menos de 30 dias. Renove no site
   da Pluggy. Se for preciso reconectar, a conexão nasce com **id novo**: troque-o em `PLUGGY_ITEM_IDS` e
   faça um novo deploy. Na primeira sincronização seguinte, o app retoma a

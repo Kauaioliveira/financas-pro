@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Building2, Search, Star, X } from 'lucide-react';
 import type { BankInfo, BankCategory } from '../data/banks';
+import { plain } from '../utils/cardLines';
 
 function groupByCategory(banks: BankInfo[]): Record<BankCategory, BankInfo[]> {
   return banks.reduce(
@@ -28,6 +29,7 @@ export function BankPickerModal({
 }: {
   open: boolean;
   onClose: () => void;
+  /** In the order they are shown. */
   banks: BankInfo[];
   selectedId: string | null;
   favorites: Set<string>;
@@ -52,16 +54,12 @@ export function BankPickerModal({
   }, [open, onClose]);
 
   const filtered = useMemo(() => {
-    const query = q.trim().toLowerCase();
+    const query = plain(q.trim());
     if (!query) return banks;
-    return banks.filter(b => b.name.toLowerCase().includes(query));
+    return banks.filter(b => plain(b.name).includes(query));
   }, [banks, q]);
 
-  const favoriteBanks = useMemo(() => {
-    const fav = banks.filter(b => favorites.has(b.id));
-    fav.sort((a, b) => a.name.localeCompare(b.name));
-    return fav;
-  }, [banks, favorites]);
+  const favoriteBanks = useMemo(() => banks.filter(b => favorites.has(b.id)), [banks, favorites]);
 
   const grouped = useMemo(() => groupByCategory(filtered), [filtered]);
 
@@ -141,14 +139,13 @@ export function BankPickerModal({
               {(['Digitais', 'Carteiras', 'Tradicionais', 'Outros'] as BankCategory[]).map(cat => {
                 const items = grouped[cat];
                 if (!items || items.length === 0) return null;
-                const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name));
                 return (
                   <div key={cat}>
                     <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-slate-500">
                       {cat}
                     </p>
                     <div className="space-y-2">
-                      {sorted.map(b => (
+                      {items.map(b => (
                         <BankRow
                           key={b.id}
                           bank={b}

@@ -4,7 +4,8 @@ import { describeAccount } from './describe';
 import { IGNORE, NEW_CARD, accountsToMap, configureAccounts, resolveChoices, suggestCutoffFor } from './mapping';
 import type { AccountChoice, Answers, MappingData } from './mapping';
 import type { BankAccount } from './pluggy';
-import type { AccountReading } from './sync';
+import { commitBankSync } from './sync';
+import type { AccountReading, BankEntry, BankSyncData } from './sync';
 
 const card = (extra: Partial<CardAccount> = {}) =>
   ({ id: 'card-1', name: 'Roxinho', bankId: 'nubank', bankName: 'Nubank', closingDay: 3, dueDay: 10, ...extra }) as CardAccount;
@@ -191,6 +192,104 @@ describe('quem já tinha configurado', () => {
     expect(accountsToMap([cardAccount, bankAccount], data({ cards: [card()], links: [known] }))).toEqual([bankAccount]);
     expect(accountsToMap([cardAccount], data({ links: [known] }))).toEqual([cardAccount]);
     expect(accountsToMap([cardAccount], data({ links: [{ ...known, ignored: true }] }))).toEqual([]);
+  });
+});
+
+describe('PicPay ligado errado, antes de estar na lista', () => {
+  const account: BankAccount = { ...bankAccount, bankCode: '380' };
+  const entry = (id: string, date: string, amount: number): BankEntry => ({
+    id,
+    date,
+    amount,
+    description: `LOJA ${id}`,
+    searchText: `LOJA ${id}`,
+    pending: false,
+  });
+  const readings = [
+    reading('b1', { entries: [entry('t1', '2026-11-05', -10), entry('t2', '2026-12-01', -20)] }),
+    reading('c1', { entries: [entry('p1', '2026-11-06', 30), entry('p2', '2026-12-02', 40)] }),
+  ];
+  const vault = (extra: Partial<BankSyncData> = {}): BankSyncData => ({
+    transactions: [],
+    purchases: [],
+    cards: [],
+    links: [],
+    bills: [],
+    rules: [],
+    ...extra,
+  });
+  /** One sync: what the panel does with the answers, up to what is saved. */
+  const syncWith = (from: BankSyncData, answers: Record<string, Answers>, only?: BankAccount[]) => {
+    const { transactions, purchases, cards, links } = from;
+    const current = data({ transactions, purchases, cards, links });
+    const accounts = only ?? [account, cardAccount];
+    const setups = configureAccounts({
+      accounts,
+      connections: [[account, cardAccount]],
+      readings,
+      data: current,
+      answers,
+      liveIds: live,
+    });
+    expect(setups.map(setup => setup.question)).toEqual(accounts.map(() => null));
+    const resolved = resolveChoices(setups.map(setup => setup.choice), current, live, id => `novo-${cards.length}-${id}`);
+    if ('error' in resolved) throw new Error(resolved.error);
+    return commitBankSync(from, { ...resolved, readings, today: current.today }, new Set()).data;
+  };
+
+  it('sem nada ligado antes, a conta e o cartão entram sem perguntas', () => {
+    const after = syncWith(vault(), {});
+    expect(after.transactions.map(item => item.bank)).toEqual(['PicPay', 'PicPay']);
+    expect(after.cards).toMatchObject([{ bankId: 'picpay', bankName: 'PicPay', name: 'PicPay final 1234' }]);
+    expect(after.purchases).toHaveLength(2);
+  });
+
+  it('quem respondeu "Não trazer" troca para PicPay e os lançamentos passam a entrar', () => {
+    const ignored = syncWith(vault(), { b1: { target: IGNORE }, c1: { target: IGNORE } });
+    expect(ignored).toMatchObject({ transactions: [], purchases: [], links: [{ ignored: true }, { ignored: true }] });
+
+    const after = syncWith(ignored, { b1: { target: 'PicPay' }, c1: { target: NEW_CARD } });
+    expect(after.links.some(item => item.ignored)).toBe(false);
+    expect(after.transactions.map(item => [item.externalId, item.bank])).toEqual([['t1', 'PicPay'], ['t2', 'PicPay']]);
+    expect(after.cards).toMatchObject([{ bankName: 'PicPay' }]);
+    expect(after.purchases.map(item => item.externalId)).toEqual(['p1', 'p2']);
+  });
+
+  it('do banco errado para PicPay: o que o banco traz de novo muda junto, sem repetir', () => {
+    const typed = { id: 'm1', date: '2026-10-20', amount: -5, description: 'Digitado', bank: 'Mercado Pago', type: 'debito', category: 'Outros' } as Transaction;
+    const wrong = syncWith(vault({ transactions: [typed] }), {
+      b1: { bankId: 'mercado_pago', target: 'Mercado Pago', cutoff: '2026-10-01' },
+      c1: { bankId: 'mercado_pago' },
+    });
+    expect(wrong.transactions.map(item => item.bank)).toEqual(['Mercado Pago', 'Mercado Pago', 'Mercado Pago']);
+    expect(wrong.cards).toMatchObject([{ name: 'Mercado Pago final 1234', bankName: 'Mercado Pago' }]);
+
+    const after = syncWith(wrong, { b1: { target: 'PicPay' }, c1: { target: NEW_CARD } });
+    expect(after.transactions.map(item => [item.externalId, item.bank])).toEqual([
+      [undefined, 'Mercado Pago'],
+      ['t1', 'PicPay'],
+      ['t2', 'PicPay'],
+    ]);
+    // A new PicPay card gets the purchases. The wrong one stays, empty, for the person to remove.
+    const card = after.cards.find(item => item.bankName === 'PicPay');
+    expect(card?.name).toBe('PicPay final 1234');
+    expect(after.purchases.map(item => [item.externalId, item.cardId, item.bankName])).toEqual([
+      ['p1', card?.id, 'PicPay'],
+      ['p2', card?.id, 'PicPay'],
+    ]);
+  });
+
+  it('a data que veio do banco errado não segura os lançamentos do PicPay', () => {
+    const own: BankLink = { id: 'b1', kind: 'bank', institution: 'MeuPluggy', lastDigits: '9876', bankName: 'Mercado Pago', cutoff: '2026-12-10', lastSyncedAt: null, ignoredIds: [] };
+    const from = data({ links: [own] });
+    const cutoff = (target?: string) =>
+      configure([account], from, { answers: target ? { b1: { target } } : {} })[0].choice.cutoff;
+    expect(cutoff()).toBe('2026-12-10');
+    expect(cutoff('PicPay')).toBe('2026-10-01');
+    expect(cutoff(IGNORE)).toBe('2026-12-10');
+    // An earlier start is kept.
+    const early = configure([account], data({ links: [{ ...own, cutoff: '2026-03-01' }] }), { answers: { b1: { target: 'PicPay' } } });
+    expect(early[0].choice.cutoff).toBe('2026-03-01');
   });
 });
 
