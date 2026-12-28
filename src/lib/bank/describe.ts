@@ -1,7 +1,12 @@
-/** The line of each account on screen: where it goes, from when, and where the dates came from. */
+/**
+ * What the screen says about each account (where it goes, from when, where the dates came from)
+ * and about each connection.
+ */
 import type { CardAccount } from '../../types';
+import type { ConnectionFailure } from './client';
 import { IGNORE, NEW_CARD } from './mapping';
 import type { AccountChoice, Origin } from './mapping';
+import type { BankConnection } from './pluggy';
 
 const ORIGIN: Record<Origin, string> = {
   bank: 'do banco',
@@ -50,4 +55,35 @@ export function describeAccount(to: Destination, card: CardAccount | undefined, 
     };
   }
   return { line: `Vai para ${to.target} · ${from}`, note: '' };
+}
+
+const PROBLEMS = {
+  expired:
+    'a autorização venceu ou foi recusada pelo banco. Conecte de novo no site da Pluggy e troque o id da conexão na Cloudflare. O que já está aqui não muda.',
+  'not-updated': 'a Pluggy ainda não atualizou os dados do banco. O que veio pode estar incompleto, e nada será removido.',
+};
+
+/** What to say about the connections before the accounts: none of them may be missing in silence. */
+export function connectionWarnings({
+  connections,
+  failures,
+}: {
+  connections: BankConnection[];
+  failures: ConnectionFailure[];
+}): string[] {
+  return [
+    ...failures.map(({ position, message }) => `Conexão ${position}: ${message}`),
+    ...connections.flatMap(({ institution, problem, consentExpiresAt, accounts }) => {
+      if (problem === 'expired' || problem === 'not-updated') return [`${institution}: ${PROBLEMS[problem]}`];
+      const warnings: string[] = [];
+      if (problem === 'expiring') {
+        const day = new Date(consentExpiresAt!).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+        warnings.push(`${institution}: a autorização vence em ${day}. Renove no site da Pluggy antes disso.`);
+      }
+      if (accounts.length === 0) {
+        warnings.push(`${institution}: a Pluggy não trouxe nenhuma conta nem cartão desta conexão.`);
+      }
+      return warnings;
+    }),
+  ];
 }
