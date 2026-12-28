@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BETA_TERMS,
   CONTACT_EMAIL,
+  CONTROLLER_NAME,
   LEGAL_DOCUMENTS,
   LEGAL_VERSION,
+  PLACEHOLDER_MARK,
   PRIVACY_POLICY,
   hasPendingPlaceholders,
 } from './documents';
@@ -55,6 +57,16 @@ describe('privacy policy', () => {
     expect(content).toContain(CONTACT_EMAIL);
   });
 
+  it.each([
+    ['que o recurso de IA vem desligado', /vem desligado/i],
+    ['que é uma exceção à promessa', /exceção à promessa de que o servidor não vê/i],
+    ['que sai em texto aberto para a Anthropic', /texto aberto[\s\S]*Anthropic/i],
+    ['o prazo de retenção e as exceções', /até 30 dias por padrão[\s\S]*violação das regras de uso ou exigência legal/i],
+    ['que não treina sem permissão', /não usa esse conteúdo para treinar modelos sem permissão/i],
+  ])('says %s', (_name, pattern) => {
+    expect(content).toMatch(pattern);
+  });
+
   it('does not promise a delete button the app does not have', () => {
     expect(content).toMatch(/Ainda não existe um botão de "apagar minha conta"/);
   });
@@ -76,13 +88,16 @@ describe('beta terms', () => {
 });
 
 describe('placeholders the owner must fill', () => {
-  it('are detected in both documents while they are not replaced', () => {
-    expect(hasPendingPlaceholders(PRIVACY_POLICY)).toBe(true);
-    expect(hasPendingPlaceholders(BETA_TERMS)).toBe(true);
+  it('are filled in both published documents', () => {
+    for (const document of [PRIVACY_POLICY, BETA_TERMS]) {
+      expect(hasPendingPlaceholders(document)).toBe(false);
+      expect(text(document)).toContain(CONTACT_EMAIL);
+      expect(text(document)).toContain(CONTROLLER_NAME);
+    }
   });
 
-  it('are gone from a document that has no marker', () => {
-    expect(hasPendingPlaceholders({ ...PRIVACY_POLICY, sections: [], intro: 'texto pronto' })).toBe(false);
+  it('are detected if one is left in the text', () => {
+    expect(hasPendingPlaceholders({ ...PRIVACY_POLICY, intro: `[NOME — ${PLACEHOLDER_MARK}]` })).toBe(true);
   });
 });
 

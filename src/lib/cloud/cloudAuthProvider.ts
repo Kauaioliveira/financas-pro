@@ -880,6 +880,19 @@ export function createCloudAuthProvider({ backend, siteUrl, now = () => new Date
       await backend.sendFeedback(feedback);
     },
 
+    ai: {
+      getConsentVersion: () => backend.getAiConsentVersion(),
+      async enable() {
+        requireCurrent();
+        await backend.setAiConsent({ version: LEGAL_VERSION, acceptedAt: now().toISOString() });
+      },
+      async disable() {
+        requireCurrent();
+        await backend.setAiConsent(null);
+      },
+      getAccessToken: () => backend.getAccessToken(),
+    },
+
     subscribeSync(listener) {
       syncListeners.add(listener);
       return () => {

@@ -6,6 +6,7 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ### Adicionado
 
+- **Categorização com IA** (só no modo nuvem, desligada por padrão), na aba **Regras**: sugere categoria para o que as regras deixaram em **Outros**, usando a API da Anthropic (`claude-haiku-5-5`, trocável por `ANTHROPIC_MODEL`). O texto exato é mostrado antes do envio, com CPF, CNPJ, e-mail, telefone e números longos mascarados, e PIX e transferências desmarcados. As sugestões são revisadas antes de aplicar, cada categoria confirmada vira uma regra, e a troca entre crédito e débito vem desmarcada. A chave fica só no servidor (`functions/api/categorize.ts`). Para publicar, veja [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md).
 - **Orçamento por categoria** na aba nova **Orçamento**: teto mensal por categoria, sugestão de cada teto pela média ponderada dos últimos meses fechados (arredondada para cima, em múltiplos de R$ 10) e o botão **Usar as sugestões** para as categorias ainda sem teto. Para o mês escolhido, cada categoria mostra o gasto contra o teto (conta + faturas do mês), com **Atenção** a partir de 80% e **Estourou** a partir de 100%. O painel ganhou um resumo do orçamento do mês. Os tetos ficam no cofre cifrado, entram no backup e se juntam por categoria na sincronização entre aparelhos.
 - **Gráficos de gastos no painel**: rosca com as categorias do mês escolhido (conta + faturas) e barras empilhadas com as 5 maiores categorias dos últimos 6 meses. Cada categoria mantém a mesma cor nos dois gráficos; o resto vira **Outros**.
 - **Projeção de gastos** para o mês atual e os 2 seguintes, com faixa provável, média mensal, tendência e o total **já comprometido no cartão**. A projeção usa só meses fechados e nunca fica abaixo das faturas que já existem para cada mês.
@@ -18,6 +19,7 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 - **Selo de sincronização** no topo (**Sincronizado**, **Sincronizando...**, **Sem sincronizar**).
 - **Fusão automática entre aparelhos**: quando dois aparelhos editam ao mesmo tempo, o app junta as alterações por registro e avisa quantos conflitos houve (nesses, fica a versão deste aparelho). O diálogo de escolha continua para o que a fusão não resolve.
 - **Política de privacidade e termos do beta** dentro do app, em português simples: o que o servidor guarda, onde ficam os dados, a transferência internacional, prazos, direitos e como pedir a exclusão. Abrem pelo rodapé do login, por Configurações ou pelos endereços `#/privacidade` e `#/termos`.
+- **Responsável e e-mail de contato** preenchidos na política de privacidade e nos termos do beta; o aviso em amarelo de dados faltando saiu das páginas.
 - **Consentimento no cadastro da nuvem**: duas caixas separadas e desmarcadas (documentos e transferência internacional). Sem as duas, o botão de criar conta fica desabilitado. A data e a versão do texto aceito ficam gravadas junto da conta.
 - **Dar opinião dentro do app** (só no modo nuvem): botão no topo, tipo (defeito, ideia, elogio, outro), mensagem de até 2.000 caracteres com contador, e envio automático do nome da tela e da versão do app. Nenhum dado financeiro é enviado.
 - **Beta fechado por lista de e-mails**: quem não está na tabela `beta_allowlist` não consegue criar conta.
@@ -39,6 +41,9 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ### Alterado
 
+- **Política de privacidade e termos** (versão 2026-12-25): descrevem a categorização com IA como exceção à promessa de que o servidor não vê os dados.
+- **Regras na importação**: as regras salvas passam a valer já na importação para os lançamentos que ficariam em **Outros**.
+- A guarda de bundle também recusa uma chave da Anthropic (`sk-ant-`) no site.
 - **Backup (formato v2).** O arquivo exportado passa a abrir com **o kit de recuperação ou com a senha da conta**, as duas coisas como estavam no dia da exportação. **A senha separada de backup deixou de existir**: o app não pede mais uma senha na exportação. Backups antigos (v1) continuam abrindo com a senha própria deles, e o JSON legado continua sendo aceito.
 - **Cadastro pede 3 palavras do kit** em vez da caixa "eu anotei". O kit também passou a ter id curto e data.
 - **O cofre nunca é sobrescrito quando não abre.** Antes, uma falha de leitura podia ser tratada como cofre vazio; agora ela vira um erro tipado e uma tela de erro.

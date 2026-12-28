@@ -177,19 +177,18 @@ Faça em janela anônima, com o site rodando (`npm run dev` com o `.env.local`, 
 
 Passou tudo? Repita as seções 1 a 7 no projeto de produção.
 
-## 9. Antes de convidar outras pessoas: preencher os textos legais
+## 9. Antes de convidar outras pessoas: conferir os textos legais
 
 Os textos de privacidade e dos termos estão em `src/lib/legal/documents.ts` e já são exibidos no
-app, mas duas informações dependem de você:
+app. Duas informações dependem de quem publica; se você publicar uma cópia, troque pelas suas:
 
 | Constante | O que colocar |
 |---|---|
 | `CONTROLLER_NAME` | O nome de quem responde pelos dados (você ou a sua empresa). |
 | `CONTACT_EMAIL` | O endereço que vai receber pedidos de acesso, correção e exclusão. Pode ser o Gmail do beta. |
 
-Enquanto eles não forem trocados, as páginas mostram um aviso em amarelo dizendo que faltam dados —
-os testadores veem esse aviso. Troque as duas constantes, confira as promessas do texto (prazo de
-resposta de 15 dias, aviso de 30 dias antes de encerrar o beta) e publique de novo.
+Confira também as promessas do texto: prazo de resposta de 15 dias e aviso de 30 dias antes de
+encerrar o beta.
 
 Ao mudar o texto, atualize também `LEGAL_VERSION`: é essa versão que fica gravada junto de cada
 conta, em `user_metadata` (`consent_version`, `consent_terms_at`, `consent_intl_transfer_at`), como

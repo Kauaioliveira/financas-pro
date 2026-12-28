@@ -21,6 +21,7 @@ import {
   getTypeLabel,
   guessCategory,
   isInvoicePaymentTransaction,
+  reapplyCategory,
   renameLegacyCategory,
 } from '../utils/categorize';
 import { mergeImportedCardPurchases, mergeImportedTransactions } from '../utils/importMerge';
@@ -28,6 +29,8 @@ import type { ImportMergeResult } from '../utils/importMerge';
 import { applyPurchaseStatuses, getInvoiceStatus, recalculateInvoices } from '../utils/credit';
 import { FinanceContext } from './FinanceContext.shared';
 import { budgetId } from '../utils/budget';
+import { applyReview } from '../lib/ai/review';
+import type { ReviewRow } from '../lib/ai/review';
 import { mergeCategoryItems } from '../utils/projection';
 
 function getPreviousMonth(month: string): string {
@@ -85,6 +88,22 @@ function createExpenseBreakdown(
     largestCategory: byCategoryResult.items[0] || null,
     total: byCategoryResult.total,
   };
+}
+
+function newRuleId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/** Itens que o leitor deixou em "Outros" passam pelas regras salvas já na importação. */
+function withSavedRules<T extends { description: string; category: string }>(
+  items: T[],
+  rules: CategoryRule[]
+): T[] {
+  return items.map(item => {
+    if (item.category !== 'Outros') return item;
+    const category = guessCategory(item.description, rules);
+    return category === item.category ? item : { ...item, category };
+  });
 }
 
 function safeArray<T>(val: unknown): T[] {
@@ -278,7 +297,7 @@ export function FinanceProvider({
 
   const addTransactions = useCallback(
     (newTransactions: Transaction[]): ImportMergeResult => {
-      const result = mergeImportedTransactions(transactions, newTransactions);
+      const result = mergeImportedTransactions(transactions, withSavedRules(newTransactions, rules));
       if (result.added.length > 0) {
         setTransactions(prev => {
           const ids = new Set(prev.map(transaction => transaction.id));
@@ -287,7 +306,7 @@ export function FinanceProvider({
       }
       return result;
     },
-    [transactions]
+    [transactions, rules]
   );
 
   const addCardAccount = useCallback((card: CardAccount) => {
@@ -307,7 +326,7 @@ export function FinanceProvider({
 
   const addCardPurchases = useCallback(
     (incomingPurchases: CardPurchase[]): ImportMergeResult<CardPurchase> => {
-      const result = mergeImportedCardPurchases(storedCardPurchases, incomingPurchases);
+      const result = mergeImportedCardPurchases(storedCardPurchases, withSavedRules(incomingPurchases, rules));
       if (result.added.length > 0) {
         setStoredCardPurchases(prev => {
           const ids = new Set(prev.map(purchase => purchase.id));
@@ -316,7 +335,7 @@ export function FinanceProvider({
       }
       return result;
     },
-    [storedCardPurchases]
+    [storedCardPurchases, rules]
   );
 
   const markInvoicePaid = useCallback((invoiceId: string, paid: boolean) => {
@@ -345,17 +364,32 @@ export function FinanceProvider({
     setTransactions(prev =>
       prev.map(transaction => ({
         ...transaction,
-        type: categorizeTransaction(transaction.description, transaction.amount),
-        category: guessCategory(transaction.description, rules),
+        type: transaction.typeConfirmed
+          ? transaction.type
+          : categorizeTransaction(transaction.description, transaction.amount),
+        category: reapplyCategory(transaction, rules),
       }))
     );
     setStoredCardPurchases(prev =>
       prev.map(purchase => ({
         ...purchase,
-        category: guessCategory(purchase.description, rules),
+        category: reapplyCategory(purchase, rules),
       }))
     );
   }, [rules]);
+
+  // Faturas e totais são derivados deste estado a cada render: trocar o tipo aqui já
+  // recalcula tudo pelo mesmo caminho das outras edições.
+  const applyCategoryReview = useCallback(
+    (rows: ReviewRow[]) => {
+      const result = applyReview({ transactions, purchases: storedCardPurchases, rules }, rows, newRuleId);
+      setTransactions(result.transactions);
+      setStoredCardPurchases(result.purchases);
+      setRules(result.rules);
+      return { categorized: result.categorized, retyped: result.retyped, rulesSaved: result.rulesSaved };
+    },
+    [transactions, storedCardPurchases, rules]
+  );
 
   const clearAll = useCallback(() => {
     setTransactions([]);
@@ -598,6 +632,7 @@ export function FinanceProvider({
         markInvoicePaid,
         replaceTransactions,
         reapplyCategories,
+        applyCategoryReview,
         clearAll,
         exportFinanceBackup,
         importFinanceBackup,

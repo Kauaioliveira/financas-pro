@@ -361,3 +361,28 @@ describe('cloud password change and kit renewal', () => {
     expect(info.backupWraps?.kit?.iterations).toBe(1_000);
   });
 });
+
+describe('AI categorization switch', () => {
+  it('starts off, records the version and date, and turns off again', async () => {
+    const server = new FakeCloudServer();
+    const { a } = await setUpAccount(server);
+    const ai = a.provider.ai!;
+    expect(await ai.getConsentVersion()).toBeNull();
+
+    await ai.enable();
+    expect(await ai.getConsentVersion()).toBe(LEGAL_VERSION);
+    const user = server.users.get(EMAIL)!;
+    expect(user.aiConsent?.version).toBe(LEGAL_VERSION);
+    expect(Date.parse(user.aiConsent!.acceptedAt)).not.toBeNaN();
+    expect(await ai.getAccessToken()).toBeTruthy();
+
+    await ai.disable();
+    expect(await ai.getConsentVersion()).toBeNull();
+    expect(user.aiConsent).toBeNull();
+  });
+
+  it('cannot be turned on without an open session', async () => {
+    const server = new FakeCloudServer();
+    await expect(device(server).use().provider.ai!.enable()).rejects.toThrow(/sessão/i);
+  });
+});

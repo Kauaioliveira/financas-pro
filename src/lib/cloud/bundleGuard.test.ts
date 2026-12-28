@@ -29,6 +29,14 @@ describe('check-bundle guard', () => {
     expect(JSON.stringify(found)).not.toContain(fakeSecret);
   });
 
+  it('finds an Anthropic key, masked, and flags the AI endpoint in a local build', () => {
+    const fakeKey = ['sk', 'ant', 'api03', 'AbCdEfGhIjKlMnOpQrSt'].join('-');
+    const found = findSecrets(`const k="${fakeKey}"`);
+    expect(found.map((f: { kind: string }) => f.kind)).toEqual(['Anthropic']);
+    expect(JSON.stringify(found)).not.toContain(fakeKey);
+    expect(findCloudCode('fetch("/api/categorize")')).toEqual(['/api/categorize']);
+  });
+
   it('ignores the words in code and publishable/anon keys (edge: supabase-js checks prefixes)', () => {
     expect(findSecrets('e.startsWith(`sb_secret_`);/"role"\\s*:\\s*"service_role"/.test(x)')).toEqual([]);
     expect(findSecrets(`"sb_publishable_abc123def456ghi789" "${jwt({ role: 'anon' })}"`)).toEqual([]);

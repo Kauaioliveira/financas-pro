@@ -2,6 +2,7 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { CloudError } from './errors';
 import type {
   AccountKdf,
+  AiConsentRecord,
   CloudAuthEvent,
   CloudBackend,
   CloudUser,
@@ -148,6 +149,25 @@ export function createSupabaseBackend(client: SupabaseClient): CloudBackend {
 
     async requestPasswordReset(email, redirectTo) {
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw toCloudAuthError(error);
+    },
+
+    async getAccessToken() {
+      const { data, error } = await client.auth.getSession();
+      return error ? null : (data.session?.access_token ?? null);
+    },
+
+    async getAiConsentVersion() {
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session) return null;
+      const version: unknown = data.session.user.user_metadata?.ai_consent_version;
+      return typeof version === 'string' ? version : null;
+    },
+
+    async setAiConsent(record: AiConsentRecord | null) {
+      const { error } = await client.auth.updateUser({
+        data: { ai_consent_version: record?.version ?? null, ai_consent_at: record?.acceptedAt ?? null },
+      });
       if (error) throw toCloudAuthError(error);
     },
 

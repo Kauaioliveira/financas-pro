@@ -99,6 +99,17 @@ export interface SyncStatus {
   lastSyncedAt: string | null;
 }
 
+/** What the AI categorization needs from the account. Cloud only. */
+export interface CloudAiAccess {
+  /** Version of the texts accepted to turn it on, or null when it is off. */
+  getConsentVersion(): Promise<string | null>;
+  /** Records the acceptance of the current texts. */
+  enable(): Promise<void>;
+  disable(): Promise<void>;
+  /** Proves the session to our server function. Null when there is no session. */
+  getAccessToken(): Promise<string | null>;
+}
+
 export interface RecoverWithKitInput {
   userId?: string;
   email?: string;
@@ -129,6 +140,8 @@ export interface AuthProviderV2 {
   syncNow?(): Promise<void>;
   /** Cloud only: sends the tester's opinion. Never carries vault data. */
   sendFeedback?(feedback: Feedback): Promise<void>;
+  /** Cloud only. */
+  readonly ai?: CloudAiAccess;
   /** Accounts known on this device (cloud: cached accounts). */
   listLocalAccounts(): Promise<UserAccount[]>;
   register(input: RegisterInput): Promise<RegisterResult>;

@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import type { CategoryRule } from '../types';
 import { useFinance } from '../context/useFinance';
 import { Plus, Trash2, Save, RefreshCw, CheckCircle, AlertTriangle, Download } from 'lucide-react';
+
+// Cloud builds only: with __FINANCASPRO_CLOUD__ false this is dead code.
+const AiCategorize = __FINANCASPRO_CLOUD__ ? lazy(() => import('./cloud/AiCategorize')) : null;
 
 function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -242,6 +245,12 @@ export function CategoryRules() {
           <CheckCircle className="mt-0.5 h-5 w-5 text-emerald-300" />
           <p className="text-sm font-semibold text-emerald-100">{savedMsg}</p>
         </div>
+      )}
+
+      {AiCategorize && (
+        <Suspense fallback={null}>
+          <AiCategorize rulesDirty={hasUnsavedEdits} />
+        </Suspense>
       )}
 
       <div className="dark-surface overflow-hidden rounded-[16px] sm:rounded-[24px]">
