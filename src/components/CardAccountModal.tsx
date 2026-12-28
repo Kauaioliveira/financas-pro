@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CreditCard, X } from 'lucide-react';
 import type { CardAccount, CardImportFormat } from '../types';
-import { BANKS } from '../data/banks';
+import { BANKS, BANKS_BY_NAME } from '../data/banks';
 import { useFinance } from '../context/useFinance';
 import { formatCurrency, formatDate } from '../utils/parser';
 import { changesDays } from '../utils/reallocate';
@@ -217,7 +217,7 @@ export function CardAccountModal({
                 onChange={event => setBankId(event.target.value)}
                 className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-200/40 focus:bg-white/[0.08]"
               >
-                {BANKS.map(bank => (
+                {BANKS_BY_NAME.map(bank => (
                   <option key={bank.id} value={bank.id}>
                     {bank.name}
                   </option>

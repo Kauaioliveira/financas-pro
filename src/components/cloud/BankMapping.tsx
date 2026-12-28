@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { BANKS } from '../../data/banks';
+import { BANKS_BY_NAME } from '../../data/banks';
 import { IGNORE, NEW_CARD } from '../../lib/bank/mapping';
 import type { AccountSetup, Answers } from '../../lib/bank/mapping';
 import type { CardAccount } from '../../types';
@@ -34,12 +34,12 @@ export function BankQuestion({
     if (question === 'due') onAnswer({ dueDay: value });
     else if (question === 'card') onAnswer({ target: value });
     else if (isCard) onAnswer({ bankId: value });
-    else onAnswer({ bankId: value, target: BANKS.find(item => item.id === value)?.name });
+    else onAnswer({ bankId: value, target: BANKS_BY_NAME.find(item => item.id === value)?.name });
   }
 
   const options =
     question === 'bank'
-      ? BANKS.map(item => [item.id, item.name])
+      ? BANKS_BY_NAME.map(item => [item.id, item.name])
       : question === 'card'
         ? [...setup.options.map(card => [card.id, card.name]), [NEW_CARD, 'É um cartão novo']]
         : Array.from({ length: 31 }, (_, index) => [String(index + 1), `Dia ${index + 1}`]);
@@ -96,7 +96,7 @@ export function AccountFields({
                     {card.name} ({card.bankName})
                   </option>
                 ))
-              : BANKS.map(bank => (
+              : BANKS_BY_NAME.map(bank => (
                   <option key={bank.id} value={bank.name} className={OPTION}>
                     {bank.name}
                   </option>
@@ -143,7 +143,7 @@ export function AccountFields({
                 <option value="" className={OPTION}>
                   Escolha
                 </option>
-                {BANKS.map(bank => (
+                {BANKS_BY_NAME.map(bank => (
                   <option key={bank.id} value={bank.id} className={OPTION}>
                     {bank.name}
                   </option>

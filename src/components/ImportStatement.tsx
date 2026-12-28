@@ -16,7 +16,7 @@ import {
   Building2,
   Loader2,
 } from 'lucide-react';
-import { BANKS } from '../data/banks';
+import { BANKS, BANKS_BY_NAME } from '../data/banks';
 import { BankPickerModal } from './BankPickerModal';
 import { RecognizedList } from './RecognizedList';
 
@@ -444,7 +444,7 @@ export function ImportStatement({ onOpenRules }: { onOpenRules: () => void }) {
       <BankPickerModal
         open={isBankOpen}
         onClose={() => setIsBankOpen(false)}
-        banks={BANKS}
+        banks={BANKS_BY_NAME}
         selectedId={bankId}
         favorites={favorites}
         onToggleFavorite={toggleFavorite}
