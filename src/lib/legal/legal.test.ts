@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BETA_TERMS,
   CONTACT_EMAIL,
+  CONTROLLER_NAME,
   LEGAL_DOCUMENTS,
   LEGAL_VERSION,
+  PLACEHOLDER_MARK,
   PRIVACY_POLICY,
   hasPendingPlaceholders,
 } from './documents';
@@ -86,13 +88,16 @@ describe('beta terms', () => {
 });
 
 describe('placeholders the owner must fill', () => {
-  it('are detected in both documents while they are not replaced', () => {
-    expect(hasPendingPlaceholders(PRIVACY_POLICY)).toBe(true);
-    expect(hasPendingPlaceholders(BETA_TERMS)).toBe(true);
+  it('are filled in both published documents', () => {
+    for (const document of [PRIVACY_POLICY, BETA_TERMS]) {
+      expect(hasPendingPlaceholders(document)).toBe(false);
+      expect(text(document)).toContain(CONTACT_EMAIL);
+      expect(text(document)).toContain(CONTROLLER_NAME);
+    }
   });
 
-  it('are gone from a document that has no marker', () => {
-    expect(hasPendingPlaceholders({ ...PRIVACY_POLICY, sections: [], intro: 'texto pronto' })).toBe(false);
+  it('are detected if one is left in the text', () => {
+    expect(hasPendingPlaceholders({ ...PRIVACY_POLICY, intro: `[NOME — ${PLACEHOLDER_MARK}]` })).toBe(true);
   });
 });
 

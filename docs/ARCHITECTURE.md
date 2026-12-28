@@ -157,7 +157,7 @@ stateDiagram-v2
 
 | Arquivo | Responsabilidade |
 |---------|-----------------|
-| `documents.ts` | Texto da política de privacidade e dos termos do beta, versão do aceite e marcadores que o dono precisa preencher |
+| `documents.ts` | Texto da política de privacidade e dos termos do beta, versão do aceite, responsável pelos dados e e-mail de contato |
 | `routes.ts` | Endereços das páginas (`#/privacidade`, `#/termos`), separados do texto para as telas do modo local |
 | `errors.ts` | `CloudError` com mensagem pronta em português |
 
