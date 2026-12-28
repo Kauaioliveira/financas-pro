@@ -24,11 +24,13 @@ import {
   groupPurchasesByInvoice,
 } from '../utils/cardImport';
 import { buildCardPurchase, getInvoiceStatus, purchaseValue } from '../utils/credit';
+import { mergeImportedCardPurchases } from '../utils/importMerge';
 import type { CardImportMergeResult } from '../utils/importMerge';
 import { formatCurrency, formatDate, getMonthLabel, readCardStatementFile } from '../utils/parser';
 import type { StatementWarning } from '../utils/parser';
 import { CardAccountModal } from './CardAccountModal';
 import { CardPickerModal } from './CardPickerModal';
+import { RecognizedList } from './RecognizedList';
 
 type ImportErrorAction = 'file' | 'card' | 'new-card' | 'edit-card';
 type ImportError = { message: string; action: ImportErrorAction };
@@ -49,7 +51,9 @@ export function CardStatementImport({
   onClose: () => void;
   autoFocus?: boolean;
 }) {
-  const { cardAccounts, addCardAccount, updateCardAccount, addCardPurchases } = useFinance();
+  const { cardAccounts, cardPurchases, addCardAccount, updateCardAccount, addCardPurchases } = useFinance();
+  /** Reconhecidas no que veio do banco que a pessoa mandou entrar assim mesmo. */
+  const [include, setInclude] = useState<ReadonlySet<string>>(new Set());
   const { cardDraft, setCardDraft } = useImportDraft();
   const inputId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -90,6 +94,8 @@ export function CardStatementImport({
     () => (previewCard ? groupPurchasesByInvoice(previewPurchases, previewCard) : []),
     [previewPurchases, previewCard]
   );
+  // Todas as reconhecidas, inclusive as já marcadas, para a escolha poder ser desfeita.
+  const recognized = mergeImportedCardPurchases(cardPurchases, previewPurchases).recognized ?? [];
   const previewTotal = previewGroups.reduce((sum, group) => sum + group.total, 0);
   const previewRefunds = previewPurchases.filter(purchase => purchase.refund).length;
 
@@ -134,6 +140,7 @@ export function CardStatementImport({
 
     pendingFileRef.current = null;
     setIsLoading(true);
+    setInclude(new Set());
     try {
       const { purchases, warnings } = await readCardStatementFile(file, card);
       if (purchases.length === 0) {
@@ -213,7 +220,7 @@ export function CardStatementImport({
 
   function confirmImport() {
     if (previewPurchases.length === 0) return;
-    setImportResult(addCardPurchases(previewPurchases));
+    setImportResult(addCardPurchases(previewPurchases, include));
     setCardDraft(null);
     setFileName('');
   }
@@ -576,6 +583,12 @@ export function CardStatementImport({
               </ul>
             </div>
           )}
+
+          <RecognizedList
+            items={recognized.map(({ item, match }) => ({ item, match, value: purchaseValue(item) }))}
+            include={include}
+            onChange={setInclude}
+          />
 
           <div className="grid gap-4 p-4">
             {previewGroups.map(group => {
