@@ -62,8 +62,9 @@ test.describe('Beta: privacidade, termos e consentimento', () => {
     await expect(policy.getByRole('heading', { name: /transferência internacional/i })).toBeVisible();
     await expect(policy.getByText(/são paulo/i)).toBeVisible();
     await expect(policy.getByText(/anpd/i)).toBeVisible();
-    // The pending markers are announced, not hidden.
-    await expect(policy.getByRole('alert')).toContainText(/precisa preencher/i);
+    // The controller and the contact are filled in, so there is no pending warning.
+    await expect(policy.getByText(/kauaitt@hotmail\.com/i).first()).toBeVisible();
+    await expect(policy.getByRole('alert')).toHaveCount(0);
 
     // From one page to the other, then back to the app.
     await policy.getByRole('link', { name: /termos do beta/i }).click();

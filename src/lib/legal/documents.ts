@@ -4,9 +4,8 @@
  * The text lives here, not in the component, so the same words can be checked by tests
  * and referenced by the consent recorded with the account (LEGAL_VERSION).
  *
- * WARNING: this is not a legal opinion. What depends on the owner (who the controller is
- * and which e-mail answers requests) is marked with PLACEHOLDER_MARK and shows a visible
- * warning in the app until it is filled in.
+ * WARNING: this is not a legal opinion. If a text is ever published with PLACEHOLDER_MARK
+ * (something only the owner can fill in), the app shows a visible warning on the page.
  */
 
 import { LEGAL_TITLES } from './routes';
@@ -19,10 +18,10 @@ export const LEGAL_VERSION = '2026-12-26';
 
 export const PLACEHOLDER_MARK = 'o dono precisa preencher';
 
-/** TODO(dono): nome de quem responde pelos dados (pessoa ou empresa). */
-export const CONTROLLER_NAME = `[NOME DE QUEM RESPONDE PELOS DADOS — ${PLACEHOLDER_MARK}]`;
-/** TODO(dono): endereço que recebe pedidos de acesso, correção e exclusão. */
-export const CONTACT_EMAIL = `[E-MAIL DE CONTATO — ${PLACEHOLDER_MARK}]`;
+/** Who answers for the data (the "controlador" in the LGPD). */
+export const CONTROLLER_NAME = 'Kauai Oliveira';
+/** Receives access, correction and deletion requests. */
+export const CONTACT_EMAIL = 'kauaitt@hotmail.com';
 
 /** Days to answer a request, as promised in the text below. */
 export const REQUEST_DEADLINE_DAYS = 15;
@@ -252,7 +251,7 @@ export const LEGAL_DOCUMENTS: Record<LegalRoute, LegalDocument> = {
   termos: BETA_TERMS,
 };
 
-/** True while the owner has not replaced the markers; the page warns the reader. */
+/** True if a marker was left in the text; the page warns the reader. */
 export function hasPendingPlaceholders(document: LegalDocument): boolean {
   return allText(document).includes(PLACEHOLDER_MARK);
 }
