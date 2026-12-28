@@ -257,7 +257,7 @@ Das contas, a função repassa só o código do banco (os três dígitos COMPE d
 | `src/lib/bank/mapping.ts` | Para onde vai cada conta, decidido sozinho, e o que sobra como pergunta |
 | `src/lib/bank/identify.ts` | De qual banco é a conta |
 | `src/lib/bank/days.ts` | Fechamento e vencimento a partir das faturas e compras |
-| `src/lib/bank/describe.ts` | A linha de cada conta na conferência |
+| `src/lib/bank/describe.ts` | A linha de cada conta na conferência e os avisos das conexões |
 | `src/utils/recognize.ts` | O mesmo lançamento escrito de dois jeitos (banco x digitado ou arquivo) |
 | `src/lib/bank/sync.ts` | Regras contábeis: `planBankSync` (pré-visualização) e `commitBankSync` (gravação), sem React |
 | `src/components/cloud/BankSync.tsx`, `BankMapping.tsx`, `BankPreview.tsx` | Painel na aba **Importar Extrato**; fica fora do build local |

@@ -203,7 +203,7 @@ Erros comuns:
 No modo nuvem, o responsável pelo site pode trazer conta e cartões direto do banco, sem arquivo. O painel **Sincronizar com o banco** fica no topo da aba **Importar Extrato**, vem desligado e não aparece para outras contas. A configuração está em [`docs/deploy/cloudflare.md`](deploy/cloudflare.md#sincronização-com-o-banco-opcional).
 
 1. Ligue o recurso, depois de ler o que muda na privacidade, e clique em **Sincronizar**.
-2. O app lê as contas e vai direto para a conferência. No caso comum não há nada a preencher: cada conta mostra para onde vai, os dias do cartão, de onde vieram e a partir de que dia os lançamentos entram. **Alterar**, ao lado de cada conta, abre os campos, inclusive **Não trazer**.
+2. O app lê as contas e vai direto para a conferência. No caso comum não há nada a preencher: cada conta mostra para onde vai, os dias do cartão, de onde vieram e a partir de que dia os lançamentos entram. **Alterar**, ao lado de cada conta, abre os campos, inclusive **Não trazer**. Trocar o banco de uma conta já ligada leva junto o que veio dela e o banco ainda informa; o que você digitou ou importou, e não foi reconhecido no que veio dela, fica no banco em que estava. No cartão, escolha **Criar um cartão novo**: as compras vão para ele, e o antigo fica para você excluir.
 3. Confira o que vai entrar, os **reconhecidos** e desmarque o que não quiser. Nada foi salvo ainda.
 4. Clique em **Adicionar**. Se algo ficou em **Outros**, o botão **Organizar com IA** leva à aba **Regras**.
 
@@ -211,7 +211,7 @@ No modo nuvem, o responsável pelo site pode trazer conta e cartões direto do b
 
 | Decisão | Como |
 |---|---|
-| Banco | Pelo código do banco (COMPE) da conta corrente; senão pelo nome da conexão ou da conta; senão por um cartão do app com o mesmo final ou nome; para o cartão, pelo banco da conta corrente da mesma conexão. Sem nada disso, pergunta **só o banco**, e a resposta da conta corrente vale para o cartão |
+| Banco | Pelo código do banco (COMPE) da conta corrente; senão pelo nome da conexão ou da conta (nome que é palavra comum, como Original, Pan ou Next, só vale sozinho no nome da conexão); senão por um cartão do app com o mesmo final ou nome; para o cartão, pelo banco da conta corrente da mesma conexão. Sem nada disso, pergunta **só o banco**, e a resposta da conta corrente vale para o cartão |
 | Cartão | Se há no app um cartão do mesmo banco, com vencimento compatível (até 3 dias), liga nele. Senão cria um, como **Nubank final 1234**. Pergunta **só qual é** quando dois servem igualmente, quando o vencimento do único não combina ou quando um cartão de outro banco já tem 3 ou mais das mesmas compras |
 | Vencimento | O da conta; senão o dia mais repetido entre as faturas recentes. Sem nenhum, pergunta **só o dia** |
 | Fechamento | O da conta; senão o das faturas; senão deduzido de em qual fatura cada compra caiu (parcelas não contam); senão **estimado** em 7 dias antes do vencimento |
@@ -337,7 +337,7 @@ O card **Saídas** da aba **Transações** soma todo valor negativo exceto pagam
 
 ### Bancos suportados
 
-A lista de bancos tem dez opções: Neon, Mercado Pago, Banrisul, Nubank, Itaú, Bradesco, Santander, Caixa, Banco do Brasil e Inter.
+A lista tem os bancos, carteiras, cooperativas e emissores de cartão de uso comum no Brasil (`src/data/banks.ts`), em ordem alfabética, e **Outro banco** no fim, para o que não estiver nela.
 
 | Importação | Formato | Suporte |
 |---|---|---|

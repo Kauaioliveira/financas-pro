@@ -9,6 +9,8 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 - **Sincronizar com o banco não pede mais para configurar.** O app lê as contas e vai direto para a conferência: descobre o banco, liga no cartão que já existe ou cria um, tira o vencimento e o fechamento do banco, das faturas ou das compras (ou estima, e corrige depois) e calcula a data de início. Só pergunta o que não dá para saber, uma coisa por conta. **Alterar** abre os campos e substitui o botão **Rever contas**. Vínculos, cartões e datas já configurados continuam como estavam; se o banco indicar outro fechamento para um cartão seu, o app só sugere.
 - **O que já está no app é reconhecido**, mesmo com descrição diferente: mesmo cartão ou banco, mesmo valor e até 2 dias. Na sincronização, a lista aparece na conferência com **É outro lançamento**; na importação de um arquivo de um período que já veio do banco, com **Incluir mesmo assim**. Parcelas não dobram.
 - **Inter** entrou na lista de bancos.
+- **A lista de bancos cresceu de 10 para mais de 50** (PicPay, C6, PagBank, Next, cooperativas, bancos regionais, emissores de cartão), em ordem alfabética, com **Outro banco** no fim para o que faltar. A sincronização reconhece os novos sozinha, e a busca de banco ignora acentos.
+- **Conexão que não traz conta nem cartão aparece como aviso** na sincronização, e o painel explica como trazer outro banco.
 
 ### Adicionado
 
@@ -16,6 +18,7 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ### Corrigido
 
+- **Conta do PicPay ficava de fora da sincronização**, ou só podia entrar com outro banco. Quem escolheu **Não trazer** ou um banco errado troca em **Alterar**, e a data de início não fica mais presa à do banco errado.
 - **Mudar o fechamento ou o vencimento do cartão não reorganizava as compras já importadas.** Agora elas vão para as faturas dos dias novos, depois de uma confirmação que mostra o que muda. Faturas pagas ficam como estavam (compras, valor e datas), a não ser que você marque para reorganizá-las também. Fatura informada pelo banco mantém o total e as datas.
 - A janela de **Editar cartão** aberta pelo painel de importação podia ficar fora da tela.
 - **Parcela com a data da compra original** ia para a fatura do mês da compra, ou sumia sem aviso quando vinha sem ano. Agora ela entra na fatura do arquivo (achada pelo vencimento, pelo período ou pelas compras à vista). O que não dá para saber aparece em **Confira antes de confirmar**, inclusive linha com data ilegível. O que já estava gravado não é movido: o app avisa.
