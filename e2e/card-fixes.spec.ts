@@ -21,6 +21,8 @@ async function register(page: Page) {
 }
 
 test('fatura com estorno e parcela antiga: importar, mudar o fechamento e excluir', async ({ page }) => {
+  // Fluxo longo: numa máquina ocupada passa dos 30 s padrão.
+  test.slow();
   const problems: string[] = [];
   page.on('pageerror', error => problems.push(error.message));
   page.on('console', message => {
