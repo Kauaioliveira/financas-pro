@@ -86,7 +86,7 @@ aceite da conta **antes** de qualquer chamada paga.
 
 ### O que configurar
 
-1. **Antes de tudo**, preencha `CONTROLLER_NAME` e `CONTACT_EMAIL` em `src/lib/legal/documents.ts` e
+1. **Antes de tudo**, confira `CONTROLLER_NAME` e `CONTACT_EMAIL` em `src/lib/legal/documents.ts` e
    leia a seção **Categorização com IA** da política de privacidade. O texto promete o que o app e a
    API fazem hoje: se você mudar o fluxo ou o fornecedor, mude o texto e `LEGAL_VERSION`.
 2. Crie uma chave em [platform.claude.com](https://platform.claude.com) com faturamento ativo e

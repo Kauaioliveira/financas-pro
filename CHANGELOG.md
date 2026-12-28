@@ -22,6 +22,7 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 - **Selo de sincronização** no topo (**Sincronizado**, **Sincronizando...**, **Sem sincronizar**).
 - **Fusão automática entre aparelhos**: quando dois aparelhos editam ao mesmo tempo, o app junta as alterações por registro e avisa quantos conflitos houve (nesses, fica a versão deste aparelho). O diálogo de escolha continua para o que a fusão não resolve.
 - **Política de privacidade e termos do beta** dentro do app, em português simples: o que o servidor guarda, onde ficam os dados, a transferência internacional, prazos, direitos e como pedir a exclusão. Abrem pelo rodapé do login, por Configurações ou pelos endereços `#/privacidade` e `#/termos`.
+- **Responsável e e-mail de contato** preenchidos na política de privacidade e nos termos do beta; o aviso em amarelo de dados faltando saiu das páginas.
 - **Consentimento no cadastro da nuvem**: duas caixas separadas e desmarcadas (documentos e transferência internacional). Sem as duas, o botão de criar conta fica desabilitado. A data e a versão do texto aceito ficam gravadas junto da conta.
 - **Dar opinião dentro do app** (só no modo nuvem): botão no topo, tipo (defeito, ideia, elogio, outro), mensagem de até 2.000 caracteres com contador, e envio automático do nome da tela e da versão do app. Nenhum dado financeiro é enviado.
 - **Beta fechado por lista de e-mails**: quem não está na tabela `beta_allowlist` não consegue criar conta.
