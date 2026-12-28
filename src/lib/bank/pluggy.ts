@@ -46,7 +46,14 @@ const transactionSchema = z.object({
   status: z.enum(['PENDING', 'POSTED']),
   currencyCode: optionalText,
   amountInAccountCurrency: z.number().nullish().catch(null),
-  creditCardMetadata: z.object({ billId: optionalText }).nullish().catch(null),
+  creditCardMetadata: z
+    .object({
+      billId: optionalText,
+      installmentNumber: z.int().nullish().catch(null),
+      totalInstallments: z.int().nullish().catch(null),
+    })
+    .nullish()
+    .catch(null),
 });
 
 const transactionsSchema = z.object({ results: z.array(transactionSchema), next: z.string().nullish() });
@@ -76,7 +83,8 @@ export function parseTransactions(body: unknown): TransactionPage | null {
       amount = Math.sign(item.amount) * Math.abs(item.amountInAccountCurrency);
     }
     const description = item.description?.trim() || item.descriptionRaw?.trim() || 'Sem descrição';
-    const billId = item.creditCardMetadata?.billId;
+    const { billId, installmentNumber: number, totalInstallments: total } = item.creditCardMetadata ?? {};
+    const installment = number && total && total >= 2 && number >= 1 && number <= total ? { number, total } : null;
     entries.push({
       id: item.id,
       date: item.date,
@@ -85,6 +93,7 @@ export function parseTransactions(body: unknown): TransactionPage | null {
       amount: Math.round(amount * 100) / 100,
       pending: item.status === 'PENDING',
       ...(billId ? { billId } : {}),
+      ...(installment ? { installment } : {}),
     });
   }
 
@@ -153,6 +162,10 @@ export interface BankAccount {
   lastDigits: string | null;
   dueDay: number | null;
   closingDay: number | null;
+  /** COMPE code of the bank, when the account informs it (cards do not). */
+  bankCode?: string;
+  /** The other name of the account, when there are two. */
+  altName?: string;
 }
 
 export type ConnectionProblem = 'expired' | 'expiring' | 'not-updated';
@@ -184,6 +197,7 @@ const accountSchema = z.object({
   name: optionalText,
   marketingName: optionalText,
   number: optionalText,
+  bankCode: z.string().regex(/^\d{3}$/).nullish().catch(null),
   creditData: z.object({ balanceDueDate: optionalDay, balanceCloseDate: optionalDay }).nullish().catch(null),
 });
 
@@ -222,14 +236,21 @@ export function parseConnection(raw: Extract<RawConnection, { item: unknown }>, 
     // Loans, investments and the like are not part of this sync.
     accounts: accounts.data
       .filter(account => account.type === 'BANK' || account.type === 'CREDIT')
-      .map(account => ({
-        id: account.id,
-        kind: account.type === 'CREDIT' ? 'card' : 'bank',
-        institution,
-        name: account.marketingName?.trim() || account.name?.trim() || institution,
-        lastDigits: account.number?.replace(/\D/g, '').slice(-4) || null,
-        dueDay: dayOfMonth(account.creditData?.balanceDueDate),
-        closingDay: dayOfMonth(account.creditData?.balanceCloseDate),
-      })),
+      .map(account => {
+        const [name = institution, altName] = [account.marketingName?.trim(), account.name?.trim()].filter(
+          (text): text is string => Boolean(text),
+        );
+        return {
+          id: account.id,
+          kind: account.type === 'CREDIT' ? 'card' : 'bank',
+          institution,
+          name,
+          lastDigits: account.number?.replace(/\D/g, '').slice(-4) || null,
+          dueDay: dayOfMonth(account.creditData?.balanceDueDate),
+          closingDay: dayOfMonth(account.creditData?.balanceCloseDate),
+          ...(account.bankCode ? { bankCode: account.bankCode } : {}),
+          ...(altName && altName !== name ? { altName } : {}),
+        };
+      }),
   };
 }

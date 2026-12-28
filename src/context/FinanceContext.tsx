@@ -285,8 +285,8 @@ export function FinanceProvider({
   const cardPurchases = applyPurchaseStatuses(placedPurchases, cardInvoices);
 
   const addTransactions = useCallback(
-    (newTransactions: Transaction[]): ImportMergeResult => {
-      const result = mergeImportedTransactions(transactions, withSavedRules(newTransactions, rules));
+    (newTransactions: Transaction[], include?: ReadonlySet<string>): ImportMergeResult => {
+      const result = mergeImportedTransactions(transactions, withSavedRules(newTransactions, rules), include);
       if (result.added.length > 0) {
         setTransactions(prev => {
           const ids = new Set(prev.map(transaction => transaction.id));
@@ -364,8 +364,10 @@ export function FinanceProvider({
   );
 
   const addCardPurchases = useCallback(
-    (incomingPurchases: CardPurchase[]): CardImportMergeResult => {
-      const result = mergeImportedCardPurchases(storedCardPurchases, withSavedRules(incomingPurchases, rules));
+    (incomingPurchases: CardPurchase[], include?: ReadonlySet<string>): CardImportMergeResult => {
+      // Com a fatura oficial aplicada, para a parcela do banco ser comparada na fatura certa.
+      const stored = placeOnOfficialBills(storedCardPurchases, cardAccounts, bankBills);
+      const result = mergeImportedCardPurchases(stored, withSavedRules(incomingPurchases, rules), include);
       if (result.added.length > 0) {
         setStoredCardPurchases(prev => {
           const ids = new Set(prev.map(purchase => purchase.id));
@@ -374,7 +376,7 @@ export function FinanceProvider({
       }
       return result;
     },
-    [storedCardPurchases, rules]
+    [storedCardPurchases, cardAccounts, bankBills, rules]
   );
 
   const markInvoicePaid = useCallback((invoiceId: string, paid: boolean) => {
@@ -453,6 +455,7 @@ export function FinanceProvider({
           rules,
           links: bankLinks,
           bills: bankBills,
+          invoices: storedInvoices,
           deletions,
         },
         input,
@@ -463,9 +466,10 @@ export function FinanceProvider({
       setCardAccounts(result.data.cards);
       setBankLinks(result.data.links);
       setBankBills(result.data.bills);
+      setStoredInvoices(result.data.invoices!);
       return result.summary;
     },
-    [transactions, storedCardPurchases, cardAccounts, rules, bankLinks, bankBills, deletions]
+    [transactions, storedCardPurchases, cardAccounts, rules, bankLinks, bankBills, storedInvoices, deletions]
   );
 
   const clearAll = useCallback(() => {

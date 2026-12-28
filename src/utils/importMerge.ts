@@ -1,10 +1,14 @@
 import type { CardPurchase, Transaction } from '../types';
+import { purchaseTrait, recognize, transactionTrait } from './recognize';
+import type { Match, Trait } from './recognize';
 
 export interface ImportMergeResult<T = Transaction> {
   /** Itens do arquivo que entraram no cofre, na ordem do arquivo. */
   added: T[];
   /** Itens do arquivo que já estavam no cofre. */
   skipped: T[];
+  /** Itens do arquivo reconhecidos no que já tinha vindo do banco, com outra descrição. */
+  recognized?: Array<Match<T, T>>;
 }
 
 function normalizeDescription(description: string): string {
@@ -68,11 +72,45 @@ export function mergeImported<T extends { id: string }>(
   return { added, skipped };
 }
 
+/**
+ * O banco escreve a descrição de outro jeito que o arquivo: o que sobrou como novo ainda é
+ * comparado, por valor e data, com o que veio do banco e nenhuma linha do arquivo explicou.
+ * `include` tem os ids que a pessoa mandou entrar assim mesmo.
+ */
+function recognizeFromBank<T extends { id: string; externalId?: string }>(
+  existing: T[],
+  { added, skipped }: ImportMergeResult<T>,
+  keyOf: (item: T) => string,
+  trait: (item: T) => Trait,
+  include: ReadonlySet<string>,
+): ImportMergeResult<T> {
+  const explained = new Set<T>();
+  // Os de arquivo explicam primeiro, para os do banco sobrarem para o reconhecimento.
+  const origin = [...existing].sort((a, b) => Number(Boolean(a.externalId)) - Number(Boolean(b.externalId)));
+  for (const item of skipped) {
+    const twin =
+      origin.find(other => other.id === item.id) ??
+      origin.find(other => !explained.has(other) && keyOf(other) === keyOf(item));
+    if (twin) explained.add(twin);
+  }
+  const { matches } = recognize(
+    added.filter(item => !include.has(item.id)),
+    existing.filter(item => item.externalId && !explained.has(item)),
+    trait,
+    trait,
+  );
+  if (matches.length === 0) return { added, skipped };
+  const found = new Set(matches.map(pair => pair.item));
+  return { added: added.filter(item => !found.has(item)), skipped, recognized: matches };
+}
+
 export function mergeImportedTransactions(
   existing: Transaction[],
-  incoming: Transaction[]
+  incoming: Transaction[],
+  include: ReadonlySet<string> = new Set()
 ): ImportMergeResult {
-  return mergeImported(existing, incoming, transactionKey);
+  const merged = mergeImported(existing, incoming, transactionKey);
+  return recognizeFromBank(existing, merged, transactionKey, transactionTrait, include);
 }
 
 export interface CardImportMergeResult extends ImportMergeResult<CardPurchase> {
@@ -88,9 +126,13 @@ export interface CardImportMergeResult extends ImportMergeResult<CardPurchase> {
  */
 export function mergeImportedCardPurchases(
   existing: CardPurchase[],
-  incoming: CardPurchase[]
+  incoming: CardPurchase[],
+  include: ReadonlySet<string> = new Set()
 ): CardImportMergeResult {
-  const { added, skipped } = mergeImported(existing, incoming, cardPurchaseKey);
+  const exact = mergeImported(existing, incoming, cardPurchaseKey);
+  const { added, skipped, recognized } = recognizeFromBank(
+    existing, exact, cardPurchaseKey, item => purchaseTrait(item), include
+  );
 
   // Compras de arquivo que este arquivo não explica: candidatas a estorno lido como compra.
   const unexplained = new Map<string, number>();
@@ -98,7 +140,8 @@ export function mergeImportedCardPurchases(
     const key = cardPurchaseKey(item);
     unexplained.set(key, (unexplained.get(key) ?? 0) + amount);
   };
-  for (const item of existing) if (!item.refund && !item.externalId) count(item, 1);
+  // Reconhecido no banco (`keepsText`) continua sendo a linha que o arquivo trouxe.
+  for (const item of existing) if (!item.refund && (!item.externalId || item.keepsText)) count(item, 1);
   for (const item of skipped) count(item, -1);
 
   const kept: CardPurchase[] = [];
@@ -124,6 +167,7 @@ export function mergeImportedCardPurchases(
   return {
     added: kept,
     skipped,
+    ...(recognized ? { recognized } : {}),
     ...(heldRefunds.length > 0 ? { heldRefunds } : {}),
     ...(misplaced.length > 0 ? { misplaced } : {}),
   };

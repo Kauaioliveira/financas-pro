@@ -27,6 +27,11 @@ export interface Transaction {
   /** Bank sync only: id of the transaction and of its account at the provider. */
   externalId?: string;
   externalAccountId?: string;
+  /**
+   * Typed or imported by the person, then recognized in the bank: the date and the description
+   * stay as they were.
+   */
+  keepsText?: true;
 }
 
 export interface CardAccount {
@@ -40,6 +45,8 @@ export interface CardAccount {
   active: boolean;
   color: string;
   letter: string;
+  /** The app guessed the closing day; a later sync may correct it. Gone once the person changes it. */
+  closingDayEstimated?: true;
 }
 
 export interface CardPurchase {
@@ -61,6 +68,10 @@ export interface CardPurchase {
   /** Same as in Transaction. */
   externalId?: string;
   externalAccountId?: string;
+  /** Same as in Transaction. */
+  keepsText?: true;
+  /** Number of the installment, when the bank informs it apart from the description. */
+  installment?: { number: number; total: number };
   /** Still pending at the bank (open invoice, future installment): the next sync may replace it. */
   provisional?: true;
   /** Money back: lowers the invoice. Always read the value with purchaseValue(). */

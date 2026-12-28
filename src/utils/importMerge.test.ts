@@ -129,3 +129,51 @@ describe('mergeImportedCardPurchases', () => {
     expect(result.added).toHaveLength(1);
   });
 });
+
+describe('arquivo de um período que já veio do banco', () => {
+  const fromBank = (overrides: Partial<CardPurchase> = {}) =>
+    purchase({ description: 'PADARIA ESTRELA LTDA', sourceFormat: 'bank', externalId: 'x1', externalAccountId: 'a', ...overrides });
+
+  it('reconhece por cartão, valor e data, e diz com o quê', () => {
+    const bank = fromBank({ date: '2026-09-07' });
+    const line = purchase();
+    const result = mergeImportedCardPurchases([bank], [line]);
+    expect(result.added).toEqual([]);
+    expect(result.recognized).toEqual([{ item: line, match: bank }]);
+  });
+
+  it('entra mesmo assim quando a pessoa marca', () => {
+    const line = purchase();
+    const result = mergeImportedCardPurchases([fromBank()], [line], new Set([line.id]));
+    expect(result.added).toEqual([line]);
+    expect(result.recognized).toBeUndefined();
+  });
+
+  it('um para um, e sem gastar o que uma linha igual já explicou', () => {
+    const same = fromBank({ externalId: 'x1', description: 'Padaria Estrela' });
+    // The first line is the very same as the bank's; the second is a second coffee.
+    const result = mergeImportedCardPurchases([same], [purchase(), purchase({ description: 'Outro café' })]);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.added).toMatchObject([{ description: 'Outro café' }]);
+  });
+
+  it('não reconhece o que só está no app por arquivo', () => {
+    const result = mergeImportedCardPurchases([purchase({ description: 'Mercado' })], [purchase()]);
+    expect(result.added).toHaveLength(1);
+  });
+
+  it('a parcela do arquivo não dobra com a do banco', () => {
+    const bank = fromBank({ date: '2026-07-05', description: 'LOJA PARC 3/10', cycleMonth: '2026-07' });
+    const line = purchase({ date: '2026-07-05', description: 'Loja 3/10', installmentShift: 2, cycleMonth: '2026-09' });
+    expect(mergeImportedCardPurchases([bank], [line]).added).toEqual([]);
+    const next = purchase({ date: '2026-07-05', description: 'Loja 4/10', installmentShift: 3, cycleMonth: '2026-10' });
+    expect(mergeImportedCardPurchases([bank], [next]).added).toHaveLength(1);
+  });
+
+  it('no extrato, o mesmo vale por banco', () => {
+    const bank = tx({ description: 'COMPRA CAFE CENTRAL SA', externalId: 'b1' });
+    const result = mergeImportedTransactions([bank], [tx({ date: '2026-08-12' }), tx({ bank: 'Itaú' })]);
+    expect(result.recognized).toHaveLength(1);
+    expect(result.added).toMatchObject([{ bank: 'Itaú' }]);
+  });
+});

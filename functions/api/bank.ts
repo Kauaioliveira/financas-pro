@@ -173,6 +173,15 @@ function pick(value: unknown, fields: string[]): Record<string, unknown> {
   return Object.fromEntries(fields.filter(field => field in record).map(field => [field, record[field]]));
 }
 
+/**
+ * Code of the bank (COMPE), the first part of "<compe>/<agency>/<account>". Only these three
+ * digits leave here: agency and account numbers do not.
+ */
+function compeCode(bankData: unknown): string | null {
+  const { transferNumber } = pick(bankData, ['transferNumber']);
+  return (typeof transferNumber === 'string' ? /^\s*(\d{3})\//.exec(transferNumber)?.[1] : null) ?? null;
+}
+
 /** The app shows only the end of the number; the rest of it does not need to leave here. */
 function lastFour(value: unknown): string | null {
   return typeof value === 'string' ? value.replace(/\D/g, '').slice(-4) || null : null;
@@ -197,8 +206,10 @@ async function readConnection(
       accounts: Array.isArray(list)
         ? list.map(account => {
             const picked = pick(account, ACCOUNT_FIELDS);
+            const bankCode = compeCode(pick(account, ['bankData']).bankData);
             return {
               ...picked,
+              ...(bankCode ? { bankCode } : {}),
               number: lastFour(picked.number),
               creditData: pick(picked.creditData, ['balanceCloseDate', 'balanceDueDate']),
             };

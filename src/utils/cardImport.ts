@@ -112,7 +112,9 @@ export function describeMisplaced(count: number): string {
   return `${subject} em outra fatura. Nada foi movido. Para corrigir, exclua essa compra na fatura antiga e importe o arquivo de novo.`;
 }
 
-export function describeCardImportResult({ added, skipped, heldRefunds = [] }: CardImportMergeResult): string {
+export function describeCardImportResult(result: CardImportMergeResult): string {
+  const { added, heldRefunds = [] } = result;
+  const skipped = [...result.skipped, ...(result.recognized ?? []).map(pair => pair.item)];
   if (added.length === 0 && heldRefunds.length > 0) return 'Nada novo para importar.';
   if (added.length === 0) {
     return skipped.length === 1

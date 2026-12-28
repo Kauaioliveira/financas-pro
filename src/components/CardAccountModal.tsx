@@ -84,6 +84,8 @@ export function CardAccountModal({
       active: initialCard?.active ?? true,
       color: selectedBank.color,
       letter: selectedBank.letter,
+      // Dia estimado que a pessoa não mexeu continua podendo ser corrigido pelo banco.
+      ...(initialCard?.closingDayEstimated && initialCard.closingDay === closing ? { closingDayEstimated: true } : {}),
     };
 
     if (initialCard && changesDays(initialCard, card)) {

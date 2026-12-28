@@ -9,6 +9,7 @@ import type {
   BankLink,
   BankPayment,
   CardAccount,
+  CardInvoice,
   CardPurchase,
   CategoryRule,
   Deletion,
@@ -18,6 +19,11 @@ import { categorizeTransaction, guessCategory, isInvoicePaymentTransaction } fro
 import { isCardPaymentText, isRefundText, plain } from '../../utils/cardLines';
 import { SAME_BILL_DAYS, buildCardPurchase, daysApart, getCycleMonthForDueDate } from '../../utils/credit';
 import { cardPurchaseKey, mergeImported, transactionKey } from '../../utils/importMerge';
+import { reallocateCard } from '../../utils/reallocate';
+import { purchaseTrait, recognize, transactionTrait } from '../../utils/recognize';
+import type { Match } from '../../utils/recognize';
+import { deriveClosingDay } from './days';
+import type { DayOrigin } from './days';
 
 export const PAYMENT_CATEGORY = 'Pagamento de Fatura';
 const UNKNOWN_CATEGORY = 'Outros';
@@ -28,6 +34,10 @@ const PAYMENT_WINDOW_DAYS = 3;
 const REREAD_DAYS = 45;
 /** How long payments seen on the card are kept to be recognized in the account. */
 const KEEP_PAYMENTS_DAYS = 120;
+/** How far back a new account is read: what the provider has, to tell the dates of the card. */
+export const HISTORY_DAYS = 365;
+/** A card with an estimated closing day is read farther back, until it can be deduced. */
+export const ESTIMATE_DAYS = 120;
 
 // --- What was read --------------------------------------------------------
 
@@ -42,6 +52,7 @@ export interface BankEntry {
   amount: number;
   pending: boolean;
   billId?: string;
+  installment?: { number: number; total: number };
 }
 
 export type BankBillReading = Omit<BankBill, 'cardId'>;
@@ -60,6 +71,8 @@ export interface AccountReading {
   /** The bills exist but could not be read now. */
   billsFailed: boolean;
   foreign: number;
+  /** Closing day of the card, when the account informs it. */
+  closingDay?: number;
 }
 
 export interface BankSyncInput {
@@ -70,6 +83,10 @@ export interface BankSyncInput {
   readings: AccountReading[];
   /** Today in Brasília time. */
   today: string;
+  /** Ids of items recognized as already here that the person says are something else. */
+  distinct?: string[];
+  /** Cards whose suggested closing day the person accepted. */
+  acceptedClosing?: string[];
 }
 
 export interface BankSyncData {
@@ -79,6 +96,8 @@ export interface BankSyncData {
   rules: CategoryRule[];
   links: BankLink[];
   bills: BankBill[];
+  /** Stored invoices (paid marks): only needed when a closing day changes. */
+  invoices?: CardInvoice[];
   /** Removed by the person: does not come back even with a new id from the bank. */
   deletions?: Deletion[];
 }
@@ -102,6 +121,8 @@ export interface AccountPlan {
   link: BankLink;
   newTransactions: Transaction[];
   newPurchases: CardPurchase[];
+  /** What came from the bank (item) and was recognized as typed or imported before (match). */
+  recognized: Array<Match<Transaction | CardPurchase, Transaction | CardPurchase>>;
   /** Official invoices that are new or changed. */
   bills: BankBill[];
   /** Items of the vault that get fresh data from the bank. */
@@ -113,10 +134,25 @@ export interface AccountPlan {
   skipped: SkippedCounts;
 }
 
+/** A closing day of a card that the bank tells differently. */
+export interface ClosingChange {
+  cardId: string;
+  cardName: string;
+  from: number;
+  to: number;
+  origin: DayOrigin;
+  /** The day was typed by the person: only changes if accepted. */
+  suggestion: boolean;
+  applied: boolean;
+  /** Purchases that go to another invoice. */
+  moved: number;
+}
+
 export interface BankSyncPlan {
   accounts: AccountPlan[];
   /** Money that went out, already in the vault, now recognized as the payment of an invoice. */
   paymentMatches: Transaction[];
+  closing: ClosingChange[];
   data: {
     updatedTransactions: Map<string, Transaction>;
     updatedPurchases: Map<string, CardPurchase>;
@@ -124,6 +160,8 @@ export interface BankSyncPlan {
     cards: CardAccount[];
     links: BankLink[];
     bills: BankBill[];
+    /** Present when a closing day changed. */
+    invoices?: CardInvoice[];
   };
 }
 
@@ -132,6 +170,8 @@ export interface BankSyncSummary {
   purchases: number;
   refunds: number;
   payments: number;
+  /** Items that were already here, typed or imported, and are now known by the bank's id. */
+  recognized: number;
   bills: number;
   updated: number;
   replaced: number;
@@ -235,14 +275,19 @@ export function suggestCutoff(existingDates: string[], today: string): string {
   return new Date(Date.UTC(year, month - 3, 1)).toISOString().slice(0, 10);
 }
 
-/** First day to ask the bank for. */
-export function readFrom(link: BankLink, purchases: CardPurchase[]): string {
-  if (!link.lastSyncedAt) return link.cutoff;
+/**
+ * First day to ask the bank for. `history` asks farther back than the link needs; what is
+ * before the start date is read but never enters.
+ */
+export function readFrom(link: BankLink, purchases: CardPurchase[], history?: string): string {
   const provisional = purchases
     .filter(purchase => purchase.provisional && purchase.externalAccountId === link.id)
     .map(purchase => purchase.date);
-  const from = [addDays(link.lastSyncedAt.slice(0, 10), -REREAD_DAYS), ...provisional].sort()[0];
-  return from < link.cutoff ? link.cutoff : from;
+  const reread = link.lastSyncedAt
+    ? [addDays(link.lastSyncedAt.slice(0, 10), -REREAD_DAYS), ...provisional].sort()[0]
+    : link.cutoff;
+  const from = reread < link.cutoff ? link.cutoff : reread;
+  return history && history < from ? history : from;
 }
 
 /**
@@ -322,6 +367,7 @@ function buildPurchase(entry: BankEntry, link: BankLink, card: CardAccount, rule
       ...(entry.pending ? { provisional: true as const } : {}),
       ...(entry.amount < 0 ? { refund: true as const } : {}),
       ...(entry.billId ? { billId: entry.billId } : {}),
+      ...(entry.installment ? { installment: entry.installment } : {}),
     },
     card,
   );
@@ -335,8 +381,8 @@ function keepCategory(existing: { category: string; categoryConfirmed?: boolean 
 function refreshTransaction(existing: Transaction, fresh: Transaction): Transaction {
   const next: Transaction = {
     ...existing,
-    date: fresh.date,
-    description: fresh.description,
+    date: existing.keepsText ? existing.date : fresh.date,
+    description: existing.keepsText ? existing.description : fresh.description,
     amount: fresh.amount,
     bank: fresh.bank,
     category: keepCategory(existing, fresh.category),
@@ -366,13 +412,52 @@ function refreshPurchase(existing: CardPurchase, fresh: CardPurchase): CardPurch
     externalId: fresh.externalId,
     externalAccountId: fresh.externalAccountId,
   };
-  if (!samePlace) delete next.installmentShift;
+  if (existing.keepsText) {
+    // What the person wrote stays, and with it the invoice the date gave.
+    next.date = existing.date;
+    next.description = existing.description;
+    if (existing.cardId === fresh.cardId) {
+      next.cycleMonth = existing.cycleMonth;
+      next.paymentMonth = existing.paymentMonth;
+    }
+  }
+  if (!samePlace && !existing.keepsText) delete next.installmentShift;
+  if (fresh.installment) next.installment = fresh.installment;
   // Settled once, never provisional again: provisional items may be removed.
-  if (!fresh.provisional) delete next.provisional;
+  if (!fresh.provisional || existing.keepsText) delete next.provisional;
   if (fresh.refund) next.refund = true;
   else delete next.refund;
   if (fresh.billId) next.billId = fresh.billId;
   return next;
+}
+
+/**
+ * An item that was here and is now known by the bank. Typed or imported ones keep their date,
+ * description and category; one of an old connection is just refreshed.
+ */
+function adoptTransaction(existing: Transaction, fresh: Transaction): Transaction {
+  if (existing.externalId && !existing.keepsText) return refreshTransaction(existing, fresh);
+  return {
+    ...existing,
+    category: keepCategory(existing, fresh.category),
+    externalId: fresh.externalId,
+    externalAccountId: fresh.externalAccountId,
+    keepsText: true,
+  };
+}
+
+function adoptPurchase(existing: CardPurchase, fresh: CardPurchase): CardPurchase {
+  if (existing.externalId && !existing.keepsText) return refreshPurchase(existing, fresh);
+  return {
+    ...existing,
+    category: keepCategory(existing, fresh.category),
+    externalId: fresh.externalId,
+    externalAccountId: fresh.externalAccountId,
+    keepsText: true,
+    // The official invoice it belongs to, so it is not counted in another one too.
+    ...(fresh.billId ? { billId: fresh.billId } : {}),
+    ...(fresh.installment ? { installment: fresh.installment } : {}),
+  };
 }
 
 interface SyncedItem {
@@ -438,6 +523,35 @@ function withoutRemoved(
   });
 }
 
+// --- Closing day ----------------------------------------------------------
+
+/**
+ * What the reading says about the closing day of a card already here. A day the app estimated
+ * is corrected; one the person typed only gets a suggestion.
+ */
+function checkClosingDay(
+  card: CardAccount,
+  reading: AccountReading,
+  accepted: ReadonlySet<string>,
+): { card: CardAccount; change: ClosingChange | null } {
+  const derived = deriveClosingDay(reading.closingDay, reading.bills, reading.entries, card.dueDay);
+  if (derived.origin === 'estimate') return { card, change: null };
+  const suggestion = !card.closingDayEstimated;
+  const fits = derived.accepts(card.closingDay);
+  if (suggestion && fits) return { card, change: null };
+
+  // Deduced days come as a range: an estimate inside it is as good as any other in it.
+  const to = derived.origin === 'purchases' && fits ? card.closingDay : derived.day;
+  const applied = !suggestion || accepted.has(card.id);
+  const next: CardAccount = applied ? { ...card, closingDay: to } : card;
+  if (applied) delete next.closingDayEstimated;
+  const change =
+    to === card.closingDay
+      ? null
+      : { cardId: card.id, cardName: card.name, from: card.closingDay, to, origin: derived.origin, suggestion, applied, moved: 0 };
+  return { card: next, change };
+}
+
 // --- The plan -------------------------------------------------------------
 
 /** What was deleted meanwhile stays deleted, even if the choice was made before. */
@@ -478,6 +592,11 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
   const updatedPurchases = new Map<string, CardPurchase>();
   const removedPurchaseIds = new Set<string>();
   const accounts: AccountPlan[] = [];
+  const closing: ClosingChange[] = [];
+  const distinct = new Set(input.distinct);
+  const acceptedClosing = new Set(input.acceptedClosing);
+  /** Items of the vault already paired: two accounts never take the same one. */
+  const claimed = new Set<string>();
   let bills = data.bills;
 
   /** Items to consider: known ones always, new ones only if they may enter. */
@@ -507,6 +626,7 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
       link,
       newTransactions: [],
       newPurchases: [],
+      recognized: [],
       bills: [],
       updated: 0,
       replaced: 0,
@@ -514,6 +634,15 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
       skipped: { known: 0, beforeCutoff: 0, ignored: 0, cardPayments: 0, scheduled: 0, foreign: reading.foreign },
     };
     accounts.push(plan);
+    const readingIds = new Set(reading.entries.map(entry => entry.id));
+    const replacedIds = new Set(link.replaces);
+    /** May be the same thing as a new item of this account, written another way. */
+    const mayMatch = (item: SyncedItem & { keepsText?: true }) =>
+      !claimed.has(item.id) &&
+      (!item.externalId ||
+        replacedIds.has(item.externalAccountId!) ||
+        // The bank changed the id of what had already been recognized.
+        (item.keepsText === true && item.externalAccountId === link.id && !readingIds.has(item.externalId)));
 
     if (link.kind === 'bank') {
       const happened = reading.entries.filter(entry => !entry.pending);
@@ -521,8 +650,10 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
       const incoming = select(happened, link, knownTransactions, plan.skipped).map(entry =>
         buildTransaction(entry, link, data.rules),
       );
-      const { pairs, added } = reconcile(data.transactions, incoming, link, transactionKey);
+      const free = data.transactions.filter(item => !claimed.has(item.id));
+      const { pairs, added } = reconcile(free, incoming, link, transactionKey);
       for (const { existing, fresh } of pairs) {
+        claimed.add(existing.id);
         const next = refreshTransaction(existing, fresh);
         if (sameRecord(existing, next)) plan.skipped.known += 1;
         else {
@@ -530,9 +661,27 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
           plan.updated += 1;
         }
       }
-      plan.newTransactions = added;
+      const { matches } = recognize(
+        added.filter(item => !distinct.has(item.id)),
+        data.transactions.filter(item => item.bank === link.bankName && mayMatch(item)),
+        transactionTrait,
+        transactionTrait,
+      );
+      for (const { item, match } of matches) {
+        claimed.add(match.id);
+        updatedTransactions.set(match.id, adoptTransaction(match, item));
+      }
+      plan.recognized = matches;
+      const found = new Set(matches.map(pair => pair.item.id));
+      plan.newTransactions = added.filter(item => !found.has(item.id));
     } else {
-      const card = cards.find(item => item.id === link.cardId)!;
+      let card = cards.find(item => item.id === link.cardId)!;
+      if (data.cards.some(item => item.id === card.id)) {
+        const checked = checkClosingDay(card, reading, acceptedClosing);
+        if (checked.change) closing.push(checked.change);
+        card = checked.card;
+        cards[cards.findIndex(item => item.id === card.id)] = card;
+      }
       const usable = reading.bills
         .filter(bill => isUsableBill(bill, link.cutoff, input.today))
         .map(bill => ({ ...bill, cardId: card.id }));
@@ -559,9 +708,10 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
         buildPurchase(entry, link, card, data.rules),
       );
       const current = data.purchases.map(purchase => updatedPurchases.get(purchase.id) ?? purchase);
-      const { pairs, added } = reconcile(current, incoming, link, cardPurchaseKey);
+      const { pairs, added } = reconcile(current.filter(item => !claimed.has(item.id)), incoming, link, cardPurchaseKey);
       const returned = new Set(pairs.map(pair => pair.existing.id));
       for (const { existing, fresh } of pairs) {
+        claimed.add(existing.id);
         const next = refreshPurchase(existing, fresh);
         if (sameRecord(existing, next)) plan.skipped.known += 1;
         else {
@@ -569,11 +719,30 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
           plan.updated += 1;
         }
       }
+      const officialCycle = (purchase: CardPurchase) => {
+        const bill = counted.find(item => item.id === purchase.billId);
+        return bill ? getCycleMonthForDueDate(bill.dueDate, card) : undefined;
+      };
+      const trait = (purchase: CardPurchase) => purchaseTrait(purchase, officialCycle(purchase));
+      const { matches, rest } = recognize(
+        added.filter(item => !distinct.has(item.id)),
+        current.filter(item => item.cardId === card.id && mayMatch(item)),
+        trait,
+        trait,
+      );
+      for (const { item, match } of matches) {
+        claimed.add(match.id);
+        returned.add(match.id);
+        updatedPurchases.set(match.id, adoptPurchase(match, item));
+      }
+      plan.recognized = matches;
+      const unmatched = new Set(rest);
+      const fresh = added.filter(item => distinct.has(item.id) || unmatched.has(item));
       const ignored = purchases
         .filter(entry => link.ignoredIds.includes(entry.id) && !knownPurchases.has(entry.id))
         .map(entry => buildPurchase(entry, link, card, data.rules));
-      plan.newPurchases = withoutRemoved(added, data.deletions ?? [], ignored);
-      plan.skipped.ignored += added.length - plan.newPurchases.length;
+      plan.newPurchases = withoutRemoved(fresh, data.deletions ?? [], ignored);
+      plan.skipped.ignored += fresh.length - plan.newPurchases.length;
 
       const gone = data.purchases.filter(
         purchase =>
@@ -624,6 +793,27 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
     paymentsByCard.set(link.cardId, joinPayments(billPayments, link.cardPayments ?? []));
   }
 
+  // A new closing day takes the purchases already here to the invoices of that day.
+  let invoices: CardInvoice[] | undefined;
+  let simulated = data.cards;
+  for (const change of closing) {
+    if (!change.applied) continue;
+    const card = cards.find(item => item.id === change.cardId)!;
+    const current = data.purchases
+      .filter(purchase => !removedPurchaseIds.has(purchase.id))
+      .map(purchase => updatedPurchases.get(purchase.id) ?? purchase);
+    const result = reallocateCard(
+      { cards: simulated, purchases: current, invoices: invoices ?? data.invoices ?? [], bills },
+      card,
+    );
+    result.purchases.forEach((purchase, index) => {
+      if (!sameRecord(current[index], purchase)) updatedPurchases.set(purchase.id, purchase);
+    });
+    invoices = result.invoices;
+    simulated = simulated.map(item => (item.id === card.id ? card : item));
+    change.moved = result.moved;
+  }
+
   const paymentMatches = matchPayments(
     [...paymentsByCard.values()].flat(),
     data.transactions.map(transaction => updatedTransactions.get(transaction.id) ?? transaction),
@@ -633,7 +823,8 @@ export function planBankSync(data: BankSyncData, input: BankSyncInput): BankSync
   return {
     accounts,
     paymentMatches,
-    data: { updatedTransactions, updatedPurchases, removedPurchaseIds, cards, links, bills },
+    closing,
+    data: { updatedTransactions, updatedPurchases, removedPurchaseIds, cards, links, bills, ...(invoices ? { invoices } : {}) },
   };
 }
 
@@ -725,6 +916,7 @@ export function commitBankSync(
       rules: data.rules,
       links,
       bills: plan.data.bills,
+      ...(data.invoices ? { invoices: plan.data.invoices ?? data.invoices } : {}),
       ...(data.deletions ? { deletions: data.deletions } : {}),
     },
     summary: {
@@ -732,6 +924,7 @@ export function commitBankSync(
       purchases: newPurchases.filter(purchase => !purchase.refund).length,
       refunds: newPurchases.filter(purchase => purchase.refund).length,
       payments: newTransactions.filter(isPayment).length + plan.paymentMatches.filter(isKept).length,
+      recognized: sum(account => account.recognized.length),
       bills: sum(account => account.bills.length),
       updated: sum(account => account.updated),
       replaced: sum(account => account.replaced),

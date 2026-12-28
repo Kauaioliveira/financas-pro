@@ -19,5 +19,6 @@ export const BANKS: BankInfo[] = [
   { id: 'santander', name: 'Santander', category: 'Tradicionais', color: '#ec0000', letter: 'S' },
   { id: 'caixa', name: 'Caixa', category: 'Tradicionais', color: '#005ca9', letter: 'CX' },
   { id: 'bb', name: 'Banco do Brasil', category: 'Tradicionais', color: '#f2d600', letter: 'BB' },
+  { id: 'inter', name: 'Inter', category: 'Digitais', color: '#ff7a00', letter: 'In' },
 ];
 

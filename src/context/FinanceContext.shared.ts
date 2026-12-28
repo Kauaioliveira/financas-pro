@@ -33,7 +33,8 @@ export interface FinanceContextType {
   setBudget: (category: string, limit: number | null) => void;
   /** Gastos do mês por categoria: saídas em conta mais faturas que vencem no mês. */
   getMonthCategoryTotals: (month: string) => ExpenseBreakdownItem[];
-  addTransactions: (newTransactions: Transaction[]) => ImportMergeResult;
+  /** `include`: ids reconhecidos no que veio do banco que a pessoa mandou entrar assim mesmo. */
+  addTransactions: (newTransactions: Transaction[], include?: ReadonlySet<string>) => ImportMergeResult;
   addCardAccount: (card: CardAccount) => void;
   /** Mudar fechamento ou vencimento reorganiza as compras; as faturas pagas só se pedido. */
   updateCardAccount: (card: CardAccount, options?: { includePaid?: boolean }) => void;
@@ -45,7 +46,7 @@ export interface FinanceContextType {
   removeCard: (cardId: string) => void;
   removeTransaction: (id: string) => void;
   updateTransaction: (transaction: Transaction) => void;
-  addCardPurchases: (purchases: CardPurchase[]) => CardImportMergeResult;
+  addCardPurchases: (purchases: CardPurchase[], include?: ReadonlySet<string>) => CardImportMergeResult;
   markInvoicePaid: (invoiceId: string, paid: boolean) => void;
   replaceTransactions: (transactions: Transaction[]) => void;
   reapplyCategories: () => void;
