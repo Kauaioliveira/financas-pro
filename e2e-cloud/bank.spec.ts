@@ -69,6 +69,10 @@ class FakePluggy {
       payments: [{ paymentDate: '2026-11-17T00:00:00.000Z', amount: 262.5 }],
     },
   ];
+  accounts: Array<Record<string, unknown>> = [
+    { id: BANK_ACCOUNT, type: 'BANK', subtype: 'CHECKING_ACCOUNT', name: 'Conta', number: '0001/99876-5', creditData: null },
+    { id: CARD_ACCOUNT, type: 'CREDIT', subtype: 'CREDIT_CARD', name: 'Cartão Roxo', number: '1234', creditData: { balanceDueDate: '2026-12-17T00:00:00.000Z', balanceCloseDate: null } },
+  ];
   calls: string[] = [];
 
   answer(url: URL): Response {
@@ -80,12 +84,7 @@ class FakePluggy {
       case `/items/${ITEM}`:
         return Response.json(this.item);
       case '/accounts':
-        return Response.json({
-          results: [
-            { id: BANK_ACCOUNT, type: 'BANK', subtype: 'CHECKING_ACCOUNT', name: 'Conta', number: '0001/99876-5', creditData: null },
-            { id: CARD_ACCOUNT, type: 'CREDIT', subtype: 'CREDIT_CARD', name: 'Cartão Roxo', number: '1234', creditData: { balanceDueDate: '2026-12-17T00:00:00.000Z', balanceCloseDate: null } },
-          ],
-        });
+        return Response.json({ results: this.accounts });
       case '/v2/transactions': {
         // Two pages, with a cursor that breaks if it is not escaped on the way.
         const from = url.searchParams.get('dateFrom') ?? '';
@@ -193,19 +192,32 @@ async function expectFitsPhone(page: Page) {
   await page.setViewportSize(size);
 }
 
-/** Turns it on and goes through the first sync with a new card, up to the preview. */
+/** Turns it on and syncs for the first time, up to the preview. Nothing has to be filled in. */
 async function firstPreview(page: Page) {
   await goTo(page, /importar/i);
   const panel = panelOf(page);
   await panel.getByRole('checkbox', { name: /li e concordo/i }).check();
   await panel.getByRole('button', { name: /ligar a sincronização/i }).click();
   await panel.getByRole('button', { name: 'Sincronizar', exact: true }).click();
-
-  const card = panel.getByRole('group', { name: 'Cartão Nubank final 1234' });
-  await card.getByLabel('Dia do fechamento').fill('10');
-  await panel.getByRole('button', { name: /ver o que vai entrar/i }).click();
   await expect(panel.getByText(/nada foi gravado ainda/i)).toBeVisible();
   return panel;
+}
+
+async function importStatement(page: Page, lines: string[]) {
+  await goTo(page, /importar/i);
+  await expect(page.getByRole('heading', { name: /selecione o banco/i })).toBeVisible();
+  const choose = page.getByRole('button', { name: /^escolher$/i });
+  // The last bank is remembered: only the first import asks for it.
+  if (await choose.isVisible()) {
+    await choose.click();
+    await page.getByRole('button', { name: /nubank/i }).first().click();
+  }
+  await page.getByLabel('Selecionar arquivo para importar').setInputFiles({
+    name: 'extrato.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(['Data;Descrição;Valor', ...lines].join('\n'), 'utf8'),
+  });
+  await expect(page.getByRole('button', { name: /^importar$/i })).toBeVisible();
 }
 
 test('banco: primeiro uso, segunda sincronização sem repetir e autorização vencida', async ({ browser }) => {
@@ -222,22 +234,28 @@ test('banco: primeiro uso, segunda sincronização sem repetir e autorização v
   await turnOn.click();
   expect(pluggy.calls).toEqual([]);
 
-  // Where each account goes. The due day comes from the bank; the closing day is asked.
+  // Straight to the preview: nothing to fill in, and nothing saved yet.
   await panel.getByRole('button', { name: 'Sincronizar', exact: true }).click();
+  await expect(panel.getByText(/nada foi gravado ainda/i)).toBeVisible();
   const account = panel.getByRole('group', { name: 'Conta Nubank final 8765' });
   const card = panel.getByRole('group', { name: 'Cartão Nubank final 1234' });
-  await expect(account.getByLabel('Vai para o banco')).toHaveValue('Nubank');
-  await expect(account.getByLabel('Trazer a partir de')).toHaveValue('2026-10-01');
-  await expect(card.getByLabel('Vai para o cartão')).toHaveValue('new-card');
-  await expect(card.getByLabel('Dia do vencimento')).toHaveValue('17');
+  await expect(account).toContainText('Vai para Nubank · a partir de 01/10');
+  await expect(card).toContainText('Cartão novo "Nubank final 1234" · fecha dia 10 · vence dia 17 · a partir de 01/10');
+  await expect(card).toContainText('Fechamento estimado');
+  await expect(panel.getByRole('textbox')).toHaveCount(0);
+  await expect(panel.getByRole('combobox')).toHaveCount(0);
   await expectFitsPhone(page);
-  await panel.getByRole('button', { name: /ver o que vai entrar/i }).click();
+
+  // Everything the app chose may be changed.
+  await card.getByRole('button', { name: 'Alterar' }).click();
+  await expect(card.getByLabel('Vai para o cartão')).toHaveValue('new-card');
+  await expect(card.getByLabel('Dia do fechamento')).toHaveValue('10');
+  await card.getByLabel('Dia do fechamento').fill('');
   await expect(panel.getByRole('alert')).toContainText(/dias de fechamento e de vencimento/i);
   await card.getByLabel('Dia do fechamento').fill('10');
-  await panel.getByRole('button', { name: /ver o que vai entrar/i }).click();
+  await expectFitsPhone(page);
+  await card.getByRole('button', { name: 'Alterar' }).click();
 
-  // Preview: nothing was saved yet.
-  await expect(panel.getByText(/nada foi gravado ainda/i)).toBeVisible();
   await expect(panel).toContainText('1 entrada: R$ 3.000,00 · 2 saídas: R$ 307,50');
   await expect(panel).toContainText('4 compras: R$ 540,00 · 1 estorno: R$ 50,00 · 2 provisórias');
   await expect(panel).toContainText('Vence em 17/11/2026: R$ 262,50');
@@ -310,13 +328,115 @@ test('banco: o que foi desmarcado não volta, e o que sobra leva à IA', async (
   await panel.getByRole('button', { name: 'Sincronizar', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Concluir' })).toBeVisible();
   await expect(panel).toContainText('1 que você já tinha tirado');
-  await panel.getByRole('button', { name: 'Cancelar' }).click();
-
-  await panel.getByRole('button', { name: 'Rever contas' }).click();
-  await panel.getByRole('group', { name: /^Cartão/ }).getByLabel('Vai para o cartão').selectOption('ignore');
-  await panel.getByRole('button', { name: /ver o que vai entrar/i }).click();
+  // "Alterar" reads the linked account again and shows its fields, "Não trazer" among them.
+  const card = panel.getByRole('group', { name: 'Cartão Nubank final 1234' });
+  await card.getByRole('button', { name: 'Alterar' }).click();
+  await card.getByLabel('Vai para o cartão').selectOption('ignore');
+  await expect(card).toContainText('Não trazer');
   await panel.getByRole('button', { name: 'Concluir' }).click();
   await expectMonth(page, '2026-11', { 'Faturas no mês': 'R$ 262,50' });
+  await context.close();
+});
+
+test('banco: MeuPluggy, sem data de fechamento, nada a preencher', async ({ browser }) => {
+  const { page, context, server, pluggy } = await openApp(browser);
+  // The connector does not say the bank; the checking account has its code. No card says anything.
+  pluggy.item = { ...pluggy.item, connector: { name: 'MeuPluggy' } };
+  pluggy.accounts = [
+    { id: BANK_ACCOUNT, type: 'BANK', name: 'Conta', number: '0001/99876-5', bankData: { transferNumber: '260/0001/99876-5' }, creditData: null },
+    { id: CARD_ACCOUNT, type: 'CREDIT', name: 'platinum', number: '5678', creditData: { balanceDueDate: '2027-01-10T00:00:00.000Z', balanceCloseDate: null } },
+  ];
+  const [october, november, december] = ['10', '11', '12'].map(month => `55555555-5555-4555-8555-5555555555${month}`);
+  const bought = (id: string, day: string, value: number, billId: string) =>
+    entry(id, day, `LOJA ${id}`, value, { creditCardMetadata: { billId } });
+  pluggy.transactions = {
+    [BANK_ACCOUNT]: [entry('b1', '2026-12-05', 'SALARIO EMPRESA', 3000)],
+    [CARD_ACCOUNT]: [
+      bought('o1', '2026-09-10', 60, october),
+      bought('o2', '2026-10-02', 40, october),
+      bought('n1', '2026-10-04', 30, november),
+      bought('n2', '2026-11-03', 40, november),
+      bought('d1', '2026-11-04', 50, december),
+      bought('d2', '2026-12-01', 40, december),
+      entry('a1', '2026-12-12', 'LOJA NOVA', 25, { status: 'PENDING' }),
+    ],
+  };
+  pluggy.bills = [
+    { id: october, dueDate: '2026-10-10T00:00:00.000Z', totalAmount: 100, payments: [] },
+    { id: november, dueDate: '2026-11-10T00:00:00.000Z', totalAmount: 70, payments: [] },
+    { id: december, dueDate: '2026-12-10T00:00:00.000Z', totalAmount: 90, payments: [] },
+  ];
+
+  const panel = await firstPreview(page);
+  const card = panel.getByRole('group', { name: 'Cartão Nubank final 5678' });
+  await expect(card).toContainText('Cartão novo "Nubank final 5678" · fecha dia 3 · vence dia 10 · a partir de 01/10');
+  await expect(card).toContainText('Fechamento deduzido das compras · vencimento do banco');
+  await expect(panel.getByRole('textbox')).toHaveCount(0);
+  await expect(panel.getByRole('combobox')).toHaveCount(0);
+  await expectFitsPhone(page);
+  const vault = () => [...server.vaults.values()][0];
+  const versionBefore = vault().version;
+  await panel.getByRole('button', { name: 'Adicionar 7 lançamentos' }).click();
+  await expect(panel).toContainText('6 compras no cartão');
+  await expect.poll(() => vault().version, { timeout: 20_000 }).toBeGreaterThan(versionBefore);
+  await expectMonth(page, '2026-12', { 'Faturas no mês': 'R$ 90,00', 'Entradas': 'R$ 3.000,00' });
+  await expectMonth(page, '2027-01', { 'Faturas no mês': 'R$ 25,00' });
+
+  // The next time nothing is asked either, and nothing repeats.
+  await goTo(page, /importar/i);
+  await panel.getByRole('button', { name: 'Sincronizar', exact: true }).click();
+  await expect(card).toContainText('Cartão Nubank final 5678 · fecha dia 3 · vence dia 10 · a partir de 01/10');
+  await expect(panel.getByRole('button', { name: 'Concluir' })).toBeEnabled();
+  await context.close();
+});
+
+test('banco: o que já veio de arquivo é reconhecido, e o arquivo depois do banco não duplica', async ({ browser }) => {
+  test.slow();
+  const { page, context } = await openApp(browser);
+  await importStatement(page, ['04/12/2026;Salário digitado;3000,00', '04/12/2026;Padaria da esquina;-45,00']);
+  await page.getByRole('button', { name: /^importar$/i }).click();
+
+  const panel = await firstPreview(page);
+  const account = panel.getByRole('group', { name: 'Conta Nubank final 8765' });
+  await expect(account).toContainText('a partir de 05/12');
+  await expect(account).toContainText('2 reconhecidos no que já estava no app: não entram de novo');
+  const recognized = account.getByRole('list', { name: /^Reconhecidos/ });
+  await expect(recognized).toContainText('SALARIO EMPRESA');
+  await expect(recognized).toContainText('No app: 04/12/2026 · Salário digitado');
+  await expectFitsPhone(page);
+
+  // Visible and reversible.
+  await expect(panel.getByRole('button', { name: 'Adicionar 5 lançamentos' })).toBeVisible();
+  const salary = recognized.getByRole('listitem').filter({ hasText: 'SALARIO EMPRESA' });
+  await salary.getByRole('checkbox', { name: 'É outro lançamento' }).check();
+  await expect(panel.getByRole('button', { name: 'Adicionar 6 lançamentos' })).toBeVisible();
+  await salary.getByRole('checkbox', { name: 'É outro lançamento' }).uncheck();
+  await panel.getByRole('button', { name: 'Adicionar 5 lançamentos' }).click();
+  await expect(panel).toContainText('2 reconhecidos no que já estava no app');
+  await expectMonth(page, '2026-12', { 'Entradas': 'R$ 3.000,00', 'Saídas em conta': 'R$ 45,00' });
+
+  // The other way round: a file of the same days, written by the bank in its own way.
+  await importStatement(page, ['05/12/2026;TED SALARIO EMPRESA LTDA;3000,00', '06/12/2026;Padaria Central;-45,00']);
+  const fromBank = page.getByRole('list', { name: 'Já vieram do banco' });
+  await expect(page.getByText('2 linhas já vieram do banco e não entram de novo')).toBeVisible();
+  await page.getByRole('button', { name: /^importar$/i }).click();
+  await expect(page.getByText(/nada novo para importar/i)).toBeVisible();
+  await expectMonth(page, '2026-12', { 'Entradas': 'R$ 3.000,00', 'Saídas em conta': 'R$ 45,00' });
+
+  // And the card statement of what was synced, with the choice to include a line anyway.
+  await goTo(page, /cartão/i);
+  await page.getByRole('button', { name: 'Importar fatura' }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'fatura.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('data;descricao;valor\n05/12/2026;Loja do arquivo;100,00\n09/12/2026;Cinema;40,00', 'utf8'),
+  });
+  await expect(page.getByText('1 linha já veio do banco e não entra de novo')).toBeVisible();
+  await expect(fromBank).toContainText('No app: 05/12/2026 · ZZ QUALQUER');
+  await fromBank.getByRole('checkbox', { name: 'Incluir mesmo assim' }).check();
+  await fromBank.getByRole('checkbox', { name: 'Incluir mesmo assim' }).uncheck();
+  await page.getByRole('button', { name: 'Confirmar importação' }).click();
+  await expect(page.getByText('1 compra importada · 1 já existia e foi ignorada.')).toBeVisible();
   await context.close();
 });
 
