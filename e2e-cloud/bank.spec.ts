@@ -338,14 +338,8 @@ test('banco: o que foi desmarcado não volta, e o que sobra leva à IA', async (
   await context.close();
 });
 
-test('banco: MeuPluggy, sem data de fechamento, nada a preencher', async ({ browser }) => {
-  const { page, context, server, pluggy } = await openApp(browser);
-  // The connector does not say the bank; the checking account has its code. No card says anything.
-  pluggy.item = { ...pluggy.item, connector: { name: 'MeuPluggy' } };
-  pluggy.accounts = [
-    { id: BANK_ACCOUNT, type: 'BANK', name: 'Conta', number: '0001/99876-5', bankData: { transferNumber: '260/0001/99876-5' }, creditData: null },
-    { id: CARD_ACCOUNT, type: 'CREDIT', name: 'platinum', number: '5678', creditData: { balanceDueDate: '2027-01-10T00:00:00.000Z', balanceCloseDate: null } },
-  ];
+/** Three closed bills whose purchases show that the card closes on the 3rd and is due on the 10th. */
+function threeBills(pluggy: FakePluggy) {
   const [october, november, december] = ['10', '11', '12'].map(month => `55555555-5555-4555-8555-5555555555${month}`);
   const bought = (id: string, day: string, value: number, billId: string) =>
     entry(id, day, `LOJA ${id}`, value, { creditCardMetadata: { billId } });
@@ -366,6 +360,64 @@ test('banco: MeuPluggy, sem data de fechamento, nada a preencher', async ({ brow
     { id: november, dueDate: '2026-11-10T00:00:00.000Z', totalAmount: 70, payments: [] },
     { id: december, dueDate: '2026-12-10T00:00:00.000Z', totalAmount: 90, payments: [] },
   ];
+}
+
+test('banco: sem saber o banco pergunta uma vez só, e o dia digitado só muda se a pessoa aceitar', async ({ browser }) => {
+  test.slow();
+  const { page, context, pluggy } = await openApp(browser);
+  pluggy.item = { ...pluggy.item, connector: { name: 'MeuPluggy' } };
+  pluggy.accounts = [
+    { id: BANK_ACCOUNT, type: 'BANK', name: 'Conta', number: '0001/99876-5', creditData: null },
+    { id: CARD_ACCOUNT, type: 'CREDIT', name: 'platinum', number: '5678', creditData: { balanceDueDate: '2027-01-10T00:00:00.000Z', balanceCloseDate: null } },
+  ];
+  threeBills(pluggy);
+
+  // A card registered before, with a closing day the purchases contradict.
+  await goTo(page, /cartão/i);
+  await page.getByRole('button', { name: 'Novo cartão' }).click();
+  await page.getByPlaceholder('Ex: Neon principal').fill('Cartão Roxo');
+  await page.getByLabel('Banco emissor').selectOption('nubank');
+  await page.getByLabel('Dia de fechamento').fill('20');
+  await page.getByLabel('Dia de vencimento').fill('10');
+  await page.getByRole('button', { name: 'Salvar cartão' }).click();
+
+  const panel = await firstPreview(page);
+  const account = panel.getByRole('group', { name: /^Conta/ });
+  const card = panel.getByRole('group', { name: /^Cartão/ });
+  await expect(panel).toContainText('Responda o que falta acima para continuar.');
+  await expect(panel.getByRole('button', { name: /^(Concluir|Adicionar)/ })).toHaveCount(0);
+  await expect(card.getByLabel('De qual banco é este cartão?')).toBeVisible();
+  await expectFitsPhone(page);
+
+  // One answer serves both, and the card of that bank is the one already here.
+  await account.getByLabel('De qual banco é esta conta?').selectOption('nubank');
+  await expect(panel.getByRole('combobox')).toHaveCount(0);
+  await expect(card).toContainText('Cartão Roxo · fecha dia 20 · vence dia 10');
+
+  const suggestion = card.getByRole('checkbox', { name: /Usar dia 3\./ });
+  await expect(suggestion).not.toBeChecked();
+  await suggestion.check();
+  await expect(card).toContainText('fecha dia 3 · vence dia 10');
+  await expectFitsPhone(page);
+  await panel.getByRole('button', { name: /^Adicionar \d+ lançamentos$/ }).click();
+  await expect(panel).toContainText('compras no cartão');
+
+  // Accepted: it is not suggested again.
+  await panel.getByRole('button', { name: 'Sincronizar', exact: true }).click();
+  await expect(card).toContainText('fecha dia 3 · vence dia 10');
+  await expect(card.getByRole('checkbox', { name: /Usar dia/ })).toHaveCount(0);
+  await context.close();
+});
+
+test('banco: MeuPluggy, sem data de fechamento, nada a preencher', async ({ browser }) => {
+  const { page, context, server, pluggy } = await openApp(browser);
+  // The connector does not say the bank; the checking account has its code. No card says anything.
+  pluggy.item = { ...pluggy.item, connector: { name: 'MeuPluggy' } };
+  pluggy.accounts = [
+    { id: BANK_ACCOUNT, type: 'BANK', name: 'Conta', number: '0001/99876-5', bankData: { transferNumber: '260/0001/99876-5' }, creditData: null },
+    { id: CARD_ACCOUNT, type: 'CREDIT', name: 'platinum', number: '5678', creditData: { balanceDueDate: '2027-01-10T00:00:00.000Z', balanceCloseDate: null } },
+  ];
+  threeBills(pluggy);
 
   const panel = await firstPreview(page);
   const card = panel.getByRole('group', { name: 'Cartão Nubank final 5678' });

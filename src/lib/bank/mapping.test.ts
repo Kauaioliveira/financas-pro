@@ -148,6 +148,16 @@ describe('cartão que já existe', () => {
     expect(configure([withBank], data({ cards: [card()], links: [dead] }))[0].choice.target).toBe('card-1');
   });
 
+  it('o banco respondido na conta serve o cartão da mesma conexão, sem perguntar de novo', () => {
+    const unknown = [{ ...bankAccount, bankCode: undefined }, cardAccount];
+    expect(configure(unknown, data()).map(setup => setup.question)).toEqual(['bank', 'bank']);
+    const answers = { b1: { bankId: 'nubank', target: 'Nubank' } };
+    expect(configure(unknown, data(), { answers }).map(setup => [setup.question, setup.bank?.id])).toEqual([
+      [null, 'nubank'],
+      [null, 'nubank'],
+    ]);
+  });
+
   it('a data começa depois do último lançamento, nunca depois de hoje', () => {
     const purchases = [{ cardId: 'card-1', date: '2026-11-30' }] as CardPurchase[];
     expect(configure([withBank], data({ cards: [card()], purchases }))[0].choice.cutoff).toBe('2026-12-01');

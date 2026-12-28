@@ -211,7 +211,7 @@ No modo nuvem, o responsável pelo site pode trazer conta e cartões direto do b
 
 | Decisão | Como |
 |---|---|
-| Banco | Pelo código do banco (COMPE) da conta corrente; senão pelo nome da conexão ou da conta; senão por um cartão do app com o mesmo final ou nome; para o cartão, pelo banco da conta corrente da mesma conexão. Sem nada disso, pergunta **só o banco** |
+| Banco | Pelo código do banco (COMPE) da conta corrente; senão pelo nome da conexão ou da conta; senão por um cartão do app com o mesmo final ou nome; para o cartão, pelo banco da conta corrente da mesma conexão. Sem nada disso, pergunta **só o banco**, e a resposta da conta corrente vale para o cartão |
 | Cartão | Se há no app um cartão do mesmo banco, com vencimento compatível (até 3 dias), liga nele. Senão cria um, como **Nubank final 1234**. Pergunta **só qual é** quando dois servem igualmente, quando o vencimento do único não combina ou quando um cartão de outro banco já tem 3 ou mais das mesmas compras |
 | Vencimento | O da conta; senão o dia mais repetido entre as faturas recentes. Sem nenhum, pergunta **só o dia** |
 | Fechamento | O da conta; senão o das faturas; senão deduzido de em qual fatura cada compra caiu (parcelas não contam); senão **estimado** em 7 dias antes do vencimento |

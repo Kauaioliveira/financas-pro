@@ -217,8 +217,14 @@ export function configureAccounts({
   const known = accounts.map(account => {
     const answer = answers[account.id] ?? {};
     const neighbors = connections.find(list => list.some(item => item.id === account.id)) ?? [];
+    // The bank the person gave to the checking account serves the card of the same connection.
+    const nearby = account.kind === 'card' ? neighbors.filter(item => item.kind === 'bank') : [];
+    const told = nearby.map(item => answers[item.id]?.bankId).find(Boolean);
     const bank =
-      BANKS.find(item => item.id === answer.bankId) ?? identifyBank(account, neighbors, data.cards);
+      BANKS.find(item => item.id === answer.bankId) ??
+      identifyBank(account, neighbors, data.cards) ??
+      BANKS.find(item => item.id === told) ??
+      null;
     const link = previousLink(account, bank, data, found);
     let kept = answer.target;
     if (kept === undefined && link?.ignored) kept = IGNORE;
