@@ -6,16 +6,25 @@ import { useFinance } from '../../context/useFinance';
 import { BankError, fetchBankStatus, fetchConnections, readAccounts } from '../../lib/bank/client';
 import type { AccountsRead, ConnectionFailure } from '../../lib/bank/client';
 import type { BankStatus } from '../../lib/bank/contract';
-import { accountLabel, accountsToMap, initialChoice, resolveChoices } from '../../lib/bank/mapping';
-import type { AccountChoice, MappingData } from '../../lib/bank/mapping';
+import { describeAccount } from '../../lib/bank/describe';
+import { identifyBank } from '../../lib/bank/identify';
+import {
+  IGNORE,
+  accountLabel,
+  accountsToMap,
+  configureAccounts,
+  previousLink,
+  resolveChoices,
+} from '../../lib/bank/mapping';
+import type { Answers, MappingData } from '../../lib/bank/mapping';
 import { brazilDay } from '../../lib/bank/pluggy';
-import type { BankConnection } from '../../lib/bank/pluggy';
-import { planBankSync, readFrom } from '../../lib/bank/sync';
-import type { BankSyncInput, BankSyncSummary } from '../../lib/bank/sync';
+import type { BankAccount, BankConnection } from '../../lib/bank/pluggy';
+import { ESTIMATE_DAYS, HISTORY_DAYS, addDays, planBankSync, readFrom } from '../../lib/bank/sync';
+import type { AccountReading, BankSyncInput, BankSyncSummary } from '../../lib/bank/sync';
 import { LEGAL_VERSION } from '../../lib/legal/documents';
 import { legalHash } from '../../lib/legal/routes';
-import { BankMapping } from './BankMapping';
 import { BankPreview } from './BankPreview';
+import type { AccountRow } from './BankPreview';
 import { CTA_GRADIENT, ErrorMessage, PANEL_PRIMARY, PANEL_SECONDARY } from './CloudUi';
 import { errorText } from './errorText';
 
@@ -24,11 +33,25 @@ interface Found {
   failures: ConnectionFailure[];
 }
 
-type Step =
-  | { name: 'idle' }
-  | { name: 'mapping'; found: Found; choices: AccountChoice[] }
-  | { name: 'preview'; input: BankSyncInput; warnings: string[]; unchecked: ReadonlySet<string> }
-  | { name: 'done'; summary: BankSyncSummary; warnings: string[] };
+/** What was read and what the person changed on the screen; the rest is worked out from it. */
+interface Review {
+  name: 'review';
+  found: Found;
+  readings: AccountReading[];
+  warnings: string[];
+  /** Accounts being configured: new ones, and those opened with "Alterar". */
+  configuring: ReadonlySet<string>;
+  failed: ReadonlySet<string>;
+  /** Id of the card each account would create, fixed so the preview does not change. */
+  cardIds: Record<string, string>;
+  answers: Record<string, Answers>;
+  open: ReadonlySet<string>;
+  unchecked: ReadonlySet<string>;
+  distinct: ReadonlySet<string>;
+  acceptedClosing: ReadonlySet<string>;
+}
+
+type Step = { name: 'idle' } | Review | { name: 'done'; summary: BankSyncSummary; warnings: string[] };
 
 const PROBLEMS = {
   expired:
@@ -64,11 +87,59 @@ function readingWarnings({ failures, billsProblems }: AccountsRead): string[] {
   ];
 }
 
+const accountsOf = (found: Found) => found.connections.flatMap(connection => connection.accounts);
+
+/** With a connection out of reach, an account that is missing is not proof that it is gone. */
+function liveAccounts({ connections, failures }: Found, data: MappingData): Set<string> {
+  const ids = new Set(connections.flatMap(connection => connection.accounts).map(account => account.id));
+  if (failures.length > 0) for (const link of data.links) ids.add(link.id);
+  return ids;
+}
+
+/** The bank the app recognizes for the account, or the name of the connection. */
+function titleOf(account: BankAccount, found: Found, data: MappingData, chosen?: string): string {
+  const neighbors = found.connections.find(item => item.accounts.includes(account))?.accounts ?? [];
+  const link = data.links.find(item => item.id === account.id);
+  const institution =
+    chosen ??
+    link?.bankName ??
+    data.cards.find(card => card.id === link?.cardId)?.bankName ??
+    identifyBank(account, neighbors, data.cards)?.name;
+  return accountLabel({ ...account, institution: institution ?? account.institution });
+}
+
+/** Accounts that will be read, each one from the day its situation asks for. */
+function readingJobs(found: Found, data: MappingData, configuring: ReadonlySet<string>) {
+  const history = addDays(data.today, -HISTORY_DAYS);
+  const ids = new Set(accountsOf(found).map(account => account.id));
+  return found.connections.flatMap(connection =>
+    connection.accounts.flatMap(account => {
+      if (configuring.has(account.id)) {
+        const cutoff = previousLink(account, null, data, ids)?.cutoff;
+        return [{ account, connection, from: cutoff && cutoff < history ? cutoff : history }];
+      }
+      const link = data.links.find(item => item.id === account.id);
+      if (!link || link.ignored) return [];
+      const estimated = data.cards.some(card => card.id === link.cardId && card.closingDayEstimated);
+      const from = readFrom(link, data.purchases, estimated ? addDays(data.today, -ESTIMATE_DAYS) : undefined);
+      return [{ account, connection, from }];
+    }),
+  );
+}
+
+function toggled(set: ReadonlySet<string>, id: string, present: boolean): Set<string> {
+  const next = new Set(set);
+  if (present) next.add(id);
+  else next.delete(id);
+  return next;
+}
+
 function summaryText(summary: BankSyncSummary): string {
   const parts = [
     [summary.transactions, 'lançamento da conta', 'lançamentos da conta'],
     [summary.purchases, 'compra no cartão', 'compras no cartão'],
     [summary.refunds, 'estorno', 'estornos'],
+    [summary.recognized, 'reconhecido no que já estava no app', 'reconhecidos no que já estava no app'],
     [summary.bills, 'fatura oficial', 'faturas oficiais'],
     [summary.updated, 'atualizado', 'atualizados'],
     [summary.replaced, 'provisória retirada', 'provisórias retiradas'],
@@ -85,7 +156,17 @@ function summaryText(summary: BankSyncSummary): string {
 export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
   const { provider } = useAuth();
   const bank = provider.bank;
-  const { transactions, cardPurchases, cardAccounts, rules, bankLinks, bankBills, applyBankSync } = useFinance();
+  const {
+    transactions,
+    cardPurchases,
+    cardAccounts,
+    cardInvoices,
+    rules,
+    bankLinks,
+    bankBills,
+    deletions,
+    applyBankSync,
+  } = useFinance();
   const titleId = useId();
   const [status, setStatus] = useState<BankStatus | 'offline' | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -105,11 +186,21 @@ export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
   }, [bank, attempt]);
 
   const vault = useMemo(
-    () => ({ transactions, purchases: cardPurchases, cards: cardAccounts, rules, links: bankLinks, bills: bankBills }),
-    [transactions, cardPurchases, cardAccounts, rules, bankLinks, bankBills],
+    () => ({
+      transactions,
+      purchases: cardPurchases,
+      cards: cardAccounts,
+      rules,
+      links: bankLinks,
+      bills: bankBills,
+      // Only the paid marks matter here, and they are in the invoices on screen.
+      invoices: cardInvoices,
+      deletions,
+    }),
+    [transactions, cardPurchases, cardAccounts, rules, bankLinks, bankBills, cardInvoices, deletions],
   );
-  const previewInput = step.name === 'preview' ? step.input : null;
-  const plan = useMemo(() => (previewInput ? planBankSync(vault, previewInput) : null), [vault, previewInput]);
+  const review = step.name === 'review' ? step : null;
+  const view = review ? buildReview(review) : null;
 
   // Offline there is no way to know who the owner is, but only the owner has links.
   if (!bank || status === null || (status === 'offline' && bankLinks.length === 0)) return null;
@@ -117,6 +208,71 @@ export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
   function mappingData(): MappingData {
     const today = brazilDay(new Date().toISOString())!;
     return { transactions, purchases: cardPurchases, cards: cardAccounts, links: bankLinks, today };
+  }
+
+  /** Everything the screen shows, from what was read and what the person answered. */
+  function buildReview(current: Review) {
+    const { found, readings, answers, cardIds } = current;
+    const data = mappingData();
+    const accounts = accountsOf(found);
+    const liveIds = liveAccounts(found, data);
+    const setups = configureAccounts({
+      accounts: accounts.filter(account => current.configuring.has(account.id) && !current.failed.has(account.id)),
+      connections: found.connections.map(connection => connection.accounts),
+      readings,
+      data,
+      answers,
+      liveIds,
+    });
+    const resolved = resolveChoices(
+      setups.filter(setup => !setup.question).map(setup => setup.choice),
+      data,
+      liveIds,
+      accountId => cardIds[accountId],
+    );
+    const chosen = 'error' in resolved ? { links: [], newCards: [] } : resolved;
+    const input: BankSyncInput = {
+      ...chosen,
+      readings,
+      today: data.today,
+      distinct: [...current.distinct],
+      acceptedClosing: [...current.acceptedClosing],
+    };
+    const plan = planBankSync(vault, input);
+
+    const rows: AccountRow[] = accounts.map(account => {
+      const setup = setups.find(item => item.choice.account.id === account.id) ?? null;
+      const link = bankLinks.find(item => item.id === account.id);
+      const to = setup
+        ? setup.choice
+        : link && { target: link.ignored ? IGNORE : (link.cardId ?? link.bankName ?? ''), cutoff: link.cutoff };
+      const card = plan.data.cards.find(item => item.id === to?.target);
+      const accountPlan = plan.accounts.find(item => item.link.id === account.id) ?? null;
+      return {
+        account,
+        title: titleOf(account, found, data, setup?.bank?.name),
+        summary: to && !setup?.question ? describeAccount(to, card, data.today) : null,
+        setup,
+        plan: accountPlan,
+        closing: plan.closing.find(change => change.cardId === accountPlan?.link.cardId) ?? null,
+        failed: current.failed.has(account.id),
+        open: current.open.has(account.id),
+        since: readings.find(item => item.accountId === account.id)?.from ?? addDays(data.today, -HISTORY_DAYS),
+      };
+    });
+    const adding = plan.accounts
+      .flatMap(account => [...account.newTransactions, ...account.newPurchases])
+      .filter(item => !current.unchecked.has(item.id)).length;
+
+    return {
+      data,
+      input,
+      plan,
+      rows,
+      adding,
+      asking: setups.some(setup => setup.question),
+      problem: 'error' in resolved ? resolved.error : '',
+    };
   }
 
   async function run(label: string, action: () => Promise<void>, fallback: string) {
@@ -151,65 +307,70 @@ export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
     }, 'Não foi possível desligar a sincronização. Tente de novo.');
   }
 
-  function start(reviewAll: boolean) {
-    setStep({ name: 'idle' });
-    void run('Procurando as suas contas...', async () => {
-      const found = await fetchConnections(bank!);
-      const accounts = found.connections.flatMap(connection => connection.accounts);
-      const data = mappingData();
-      const pending = reviewAll ? accounts : accountsToMap(accounts, data);
-      if (pending.length > 0) {
-        setStep({ name: 'mapping', found, choices: pending.map(account => initialChoice(account, data)) });
-      } else {
-        await read(found, { links: [], newCards: [] });
-      }
-    }, 'Não foi possível sincronizar.');
-  }
-
-  function confirmMapping(found: Found, choices: AccountChoice[]) {
-    const liveIds = new Set(found.connections.flatMap(connection => connection.accounts).map(account => account.id));
-    // With a connection out of reach, an account that is missing is not proof that it is gone.
-    if (found.failures.length > 0) for (const link of bankLinks) liveIds.add(link.id);
-    const resolved = resolveChoices(choices, mappingData(), liveIds, newCardId);
-    if ('error' in resolved) {
-      setError(resolved.error);
-      return;
-    }
-    void run('Lendo as contas...', () => read(found, resolved), 'Não foi possível sincronizar.');
-  }
-
-  async function read(found: Found, chosen: Pick<BankSyncInput, 'links' | 'newCards'>) {
-    const links = new Map([...bankLinks, ...chosen.links].map(link => [link.id, link]));
-    const jobs = found.connections.flatMap(connection =>
-      connection.accounts.flatMap(account => {
-        const link = links.get(account.id);
-        return link && !link.ignored ? [{ account, connection, from: readFrom(link, cardPurchases) }] : [];
-      }),
-    );
+  async function readJobs(jobs: ReturnType<typeof readingJobs>) {
     const result = await readAccounts(bank!, jobs, ({ account }, index) =>
       setBusy(`Lendo ${accountLabel(account)} (${index + 1} de ${jobs.length})...`),
     );
-    setStep({
-      name: 'preview',
-      input: { ...chosen, readings: result.readings, today: mappingData().today },
-      warnings: [...connectionWarnings(found), ...readingWarnings(result)],
-      unchecked: new Set(),
-    });
+    return { ...result, warnings: readingWarnings(result) };
   }
 
-  function toggle(id: string, checked: boolean) {
-    setStep(current => {
-      if (current.name !== 'preview') return current;
-      const unchecked = new Set(current.unchecked);
-      if (checked) unchecked.delete(id);
-      else unchecked.add(id);
-      return { ...current, unchecked };
-    });
+  function start() {
+    setStep({ name: 'idle' });
+    void run('Procurando as suas contas...', async () => {
+      const found = await fetchConnections(bank!);
+      const data = mappingData();
+      const configuring = new Set(accountsToMap(accountsOf(found), data).map(account => account.id));
+      const result = await readJobs(readingJobs(found, data, configuring));
+      setStep({
+        name: 'review',
+        found,
+        readings: result.readings,
+        warnings: [...connectionWarnings(found), ...result.warnings],
+        configuring,
+        failed: new Set(result.failures.map(item => item.account.id)),
+        cardIds: Object.fromEntries(accountsOf(found).map(account => [account.id, newCardId()])),
+        answers: {},
+        open: new Set(),
+        unchecked: new Set(),
+        distinct: new Set(),
+        acceptedClosing: new Set(),
+      });
+    }, 'Não foi possível sincronizar.');
+  }
+
+  function change(update: (current: Review) => Partial<Review>) {
+    setError('');
+    setStep(current => (current.name === 'review' ? { ...current, ...update(current) } : current));
+  }
+
+  /** "Alterar": shows the fields. An account already linked is read farther back first. */
+  function edit(account: BankAccount) {
+    if (!review) return;
+    const open = !review.open.has(account.id);
+    if (review.configuring.has(account.id) && !review.failed.has(account.id)) {
+      change(current => ({ open: toggled(current.open, account.id, open) }));
+      return;
+    }
+    void run(`Lendo ${accountLabel(account)}...`, async () => {
+      const configuring = new Set([account.id]);
+      const jobs = readingJobs(review.found, mappingData(), configuring).filter(job => job.account.id === account.id);
+      const result = await readJobs(jobs);
+      if (result.failures.length > 0) {
+        setError(result.failures[0].message);
+        return;
+      }
+      change(current => ({
+        readings: [...current.readings.filter(item => item.accountId !== account.id), ...result.readings],
+        configuring: toggled(current.configuring, account.id, true),
+        failed: toggled(current.failed, account.id, false),
+        open: toggled(current.open, account.id, true),
+      }));
+    }, 'Não foi possível ler essa conta.');
   }
 
   function apply() {
-    if (step.name !== 'preview') return;
-    setStep({ name: 'done', summary: applyBankSync(step.input, step.unchecked), warnings: step.warnings });
+    if (!review || !view) return;
+    setStep({ name: 'done', summary: applyBankSync(view.input, review.unchecked), warnings: review.warnings });
   }
 
   const cancel = () => {
@@ -218,11 +379,7 @@ export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
   };
   const on = status !== 'offline' && status.configured && status.consented;
   const lastSync = bankLinks.flatMap(link => link.lastSyncedAt ?? []).sort().at(-1);
-  const adding = plan
-    ? plan.accounts
-        .flatMap(account => [...account.newTransactions, ...account.newPurchases])
-        .filter(item => step.name === 'preview' && !step.unchecked.has(item.id)).length
-    : 0;
+  const blocked = Boolean(view && (view.asking || view.problem));
 
   return (
     <section aria-labelledby={titleId} className="dark-surface mb-4 rounded-[16px] p-4 sm:mb-6 sm:rounded-[24px] sm:p-6">
@@ -319,66 +476,55 @@ export default function BankSync({ onOpenRules }: { onOpenRules: () => void }) {
               {lastSync && ` Dados do banco até ${new Date(lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`}
             </p>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => start(false)}
-              disabled={busy !== ''}
-              className={PANEL_PRIMARY}
-              style={{ background: CTA_GRADIENT }}
-            >
-              Sincronizar
-            </button>
-            {bankLinks.length > 0 && (
-              <button type="button" onClick={() => start(true)} disabled={busy !== ''} className={PANEL_SECONDARY}>
-                Rever contas
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={start}
+            disabled={busy !== ''}
+            className={`${PANEL_PRIMARY} mt-3`}
+            style={{ background: CTA_GRADIENT }}
+          >
+            Sincronizar
+          </button>
         </div>
       )}
 
-      {on && step.name === 'mapping' && (
-        <div className="mt-3">
-          <StepText>Diga para onde vai cada conta. A resposta fica guardada para as próximas vezes.</StepText>
-          <Warnings items={connectionWarnings(step.found)} />
-          <BankMapping
-            choices={step.choices}
-            data={mappingData()}
-            onChange={(index, choice) =>
-              setStep({ ...step, choices: step.choices.map((item, i) => (i === index ? choice : item)) })
-            }
-          />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => confirmMapping(step.found, step.choices)}
-              disabled={busy !== ''}
-              className={PANEL_PRIMARY}
-              style={{ background: CTA_GRADIENT }}
-            >
-              Ver o que vai entrar
-            </button>
-            <button type="button" onClick={cancel} disabled={busy !== ''} className={PANEL_SECONDARY}>
-              Cancelar
-            </button>
-          </div>
-        </div>
-      )}
-
-      {on && step.name === 'preview' && plan && (
+      {on && review && view && (
         <div className="mt-3">
           <StepText>
-            {plan.accounts.length === 0
-              ? 'Nenhuma conta foi lida.'
-              : 'Confira o que vai entrar. Nada foi gravado ainda, e o que você desmarcar não volta nas próximas vezes.'}
+            {view.rows.length === 0
+              ? 'Nenhuma conta foi encontrada.'
+              : 'Confira e confirme. Nada foi gravado ainda, e o que você desmarcar não volta nas próximas vezes.'}
           </StepText>
-          <Warnings items={step.warnings} />
-          <BankPreview plan={plan} unchecked={step.unchecked} onToggle={toggle} />
+          <Warnings items={review.warnings} />
+          <BankPreview
+            rows={view.rows}
+            cards={cardAccounts}
+            today={view.data.today}
+            paymentMatches={view.plan.paymentMatches}
+            unchecked={review.unchecked}
+            distinct={review.distinct}
+            onToggle={(id, checked) => change(current => ({ unchecked: toggled(current.unchecked, id, !checked) }))}
+            onDistinct={(id, distinct) => change(current => ({ distinct: toggled(current.distinct, id, distinct) }))}
+            onAcceptClosing={(id, accepted) =>
+              change(current => ({ acceptedClosing: toggled(current.acceptedClosing, id, accepted) }))
+            }
+            onEdit={edit}
+            onAnswer={(id, answers) =>
+              change(current => ({ answers: { ...current.answers, [id]: { ...current.answers[id], ...answers } } }))
+            }
+          />
+          <ErrorMessage message={view.problem} />
+          {view.asking && <p className="mt-3 text-sm text-amber-100">Responda o que falta acima para continuar.</p>}
           <div className="mt-3 flex flex-wrap gap-2">
-            {(plan.accounts.length > 0 || step.input.links.length > 0) && (
-              <button type="button" onClick={apply} className={PANEL_PRIMARY} style={{ background: CTA_GRADIENT }}>
-                {adding === 0 ? 'Concluir' : adding === 1 ? 'Adicionar 1 lançamento' : `Adicionar ${adding} lançamentos`}
+            {(view.plan.accounts.length > 0 || view.input.links.length > 0) && (
+              <button
+                type="button"
+                onClick={apply}
+                disabled={blocked || busy !== ''}
+                className={PANEL_PRIMARY}
+                style={{ background: CTA_GRADIENT }}
+              >
+                {view.adding === 0 ? 'Concluir' : view.adding === 1 ? 'Adicionar 1 lançamento' : `Adicionar ${view.adding} lançamentos`}
               </button>
             )}
             <button type="button" onClick={cancel} className={PANEL_SECONDARY}>

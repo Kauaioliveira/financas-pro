@@ -244,6 +244,27 @@ describe('connections', () => {
     expect(status).toBe(200);
     expect(body.connections).toMatchObject([{ position: 1, error: 'not-found' }, { position: 2, accounts: [] }]);
   });
+
+  it('do número de transferência, só o código do banco sai; agência e conta não', async () => {
+    const { deps } = setup({
+      routes: {
+        [`/items/${ITEM_A}`]: () => json(item),
+        '/accounts': () =>
+          json({
+            results: [
+              { ...account, bankData: { transferNumber: '260/0001/987654-3', closingBalance: 12.34 } },
+              { ...account, bankData: { transferNumber: '0001/987654-3' } },
+              { ...account, bankData: null },
+            ],
+          }),
+      },
+    });
+    const { body } = await call(post(CONNECTIONS), deps, { ...ENV, PLUGGY_ITEM_IDS: ITEM_A });
+    const text = JSON.stringify(body);
+    for (const hidden of ['987654', 'bankData', 'transferNumber', '12.34']) expect(text).not.toContain(hidden);
+    const [connection] = body.connections as Array<{ accounts: Array<{ bankCode?: string }> }>;
+    expect(connection.accounts.map(item => item.bankCode)).toEqual(['260', undefined, undefined]);
+  });
 });
 
 describe('transactions e bills', () => {

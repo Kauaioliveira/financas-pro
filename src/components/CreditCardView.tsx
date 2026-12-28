@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   Receipt,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useFinance } from '../context/useFinance';
@@ -19,6 +20,7 @@ import { defaultMonth } from '../utils/projection';
 import { formatCurrency, formatDate, getMonthLabel } from '../utils/parser';
 import { CardAccountModal } from './CardAccountModal';
 import { CardStatementImport } from './CardStatementImport';
+import { ConfirmDialog } from './ConfirmDialog';
 
 export function CreditCardView() {
   const {
@@ -27,13 +29,17 @@ export function CreditCardView() {
     cardPurchases,
     addCardAccount,
     updateCardAccount,
+    removeCard,
+    removeCardPurchase,
+    bankLinks,
     markInvoicePaid,
     getCardExpenseBreakdown,
   } = useFinance();
+  const [removing, setRemoving] = useState<{ card: CardAccount } | { purchase: CardPurchase } | null>(null);
   const [expandedInvoice, setExpandedInvoice] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<CardAccount | null>(null);
-  const { cardDraft } = useImportDraft();
+  const { cardDraft, setCardDraft } = useImportDraft();
   // Reabre a importação com a pré-visualização pendente ao voltar para a aba.
   const [importState, setImportState] = useState<'closed' | 'restored' | 'opened'>(() =>
     cardDraft ? 'restored' : 'closed'
@@ -81,9 +87,72 @@ export function CreditCardView() {
     setEditorOpen(true);
   }
 
-  function handleSaveCard(card: CardAccount) {
-    if (editingCard) updateCardAccount(card);
+  function handleSaveCard(card: CardAccount, options?: { includePaid?: boolean }) {
+    if (editingCard) updateCardAccount(card, options);
     else addCardAccount(card);
+  }
+
+  function confirmRemoval() {
+    if (!removing) return;
+    if ('card' in removing) {
+      removeCard(removing.card.id);
+      if (cardDraft?.cardId === removing.card.id) setCardDraft(null);
+    } else {
+      removeCardPurchase(removing.purchase.id);
+    }
+    setRemoving(null);
+  }
+
+  function removalDialog() {
+    if (!removing) return null;
+    const invoiceOf = (purchase: CardPurchase) =>
+      cardInvoices.find(invoice => invoice.id === `${purchase.cardId}:${purchase.cycleMonth}`);
+
+    if ('card' in removing) {
+      const { card } = removing;
+      const purchases = cardPurchases.filter(purchase => purchase.cardId === card.id);
+      const invoices = cardInvoices.filter(invoice => invoice.cardId === card.id);
+      const paid = invoices.filter(invoice => invoice.paid).length;
+      return (
+        <ConfirmDialog
+          title={`Excluir o cartão ${card.name}?`}
+          confirmLabel="Excluir cartão"
+          onConfirm={confirmRemoval}
+          onCancel={() => setRemoving(null)}
+        >
+          <p>
+            Saem {count(purchases.length, 'compra', 'compras')} e {count(invoices.length, 'fatura', 'faturas')}
+            {paid > 0 && ` (${count(paid, 'paga', 'pagas')})`}. Os gastos desses meses diminuem.
+          </p>
+          <p>O pagamento da fatura no extrato continua fora dos gastos.</p>
+          {bankLinks.some(link => link.cardId === card.id && !link.ignored) && (
+            <p>A sincronização com o banco deixa de trazer este cartão.</p>
+          )}
+          <p>Para desfazer, só restaurando um backup.</p>
+        </ConfirmDialog>
+      );
+    }
+
+    const { purchase } = removing;
+    const invoice = invoiceOf(purchase);
+    return (
+      <ConfirmDialog
+        title="Excluir esta compra?"
+        confirmLabel="Excluir compra"
+        onConfirm={confirmRemoval}
+        onCancel={() => setRemoving(null)}
+      >
+        <p className="font-semibold text-slate-200 [overflow-wrap:anywhere]">
+          {formatDate(purchase.date)} · {purchase.description} · {formatCurrency(purchaseValue(purchase))}
+        </p>
+        {invoice?.paid && <p>Ela está numa fatura paga: o gasto daquele mês muda.</p>}
+        {invoice?.official && (
+          <p>O total desta fatura vem do banco e não muda: a diferença passa para {INVOICE_ADJUSTMENT_CATEGORY}.</p>
+        )}
+        {purchase.externalId && <p>A sincronização com o banco não vai trazê-la de volta.</p>}
+        <p>Para desfazer, só importando de novo o arquivo ou restaurando um backup.</p>
+      </ConfirmDialog>
+    );
   }
 
   return (
@@ -255,13 +324,24 @@ export function CreditCardView() {
                         </p>
                       </div>
                     </div>
-                    <button
-                      onClick={() => openEditCard(card)}
-                      className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:bg-white/[0.08]"
-                      title="Editar cartão"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => openEditCard(card)}
+                        className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:bg-white/[0.08]"
+                        title="Editar cartão"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRemoving({ card })}
+                        className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:bg-rose-500/15 hover:text-rose-200"
+                        title="Excluir cartão"
+                        aria-label={`Excluir cartão ${card.name}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -333,6 +413,12 @@ export function CreditCardView() {
                             {invoice.purchases.length} compra{invoice.purchases.length !== 1 ? 's' : ''}
                           </div>
                         </div>
+                        {invoice.keptDates && (
+                          <p className="mt-3 text-xs leading-5 text-slate-400">
+                            Mantida como foi paga, com as datas de antes da mudança no cartão. Ao marcar como pendente,
+                            as compras voltam a seguir os dias do cartão.
+                          </p>
+                        )}
 
                         <div className="mt-4 grid gap-3">
                           {invoice.purchases.map(purchase => (
@@ -345,7 +431,18 @@ export function CreditCardView() {
                                     {purchaseMark(purchase)}
                                   </p>
                                 </div>
-                                <p className="text-sm font-semibold text-amber-100">{formatCurrency(purchaseValue(purchase))}</p>
+                                <div className="flex items-center gap-2">
+                                  <p className="text-sm font-semibold text-amber-100">{formatCurrency(purchaseValue(purchase))}</p>
+                                  <button
+                                    type="button"
+                                    onClick={() => setRemoving({ purchase })}
+                                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-500/15 hover:text-rose-200"
+                                    title="Excluir compra"
+                                    aria-label={`Excluir compra ${purchase.description}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           ))}
@@ -413,6 +510,8 @@ export function CreditCardView() {
         </div>
       </section>
 
+      {removalDialog()}
+
       {editorOpen && (
         <CardAccountModal
           key={editingCard?.id || 'new-card'}
@@ -425,7 +524,11 @@ export function CreditCardView() {
   );
 }
 
-/** Só o que vem da sincronização com o banco tem estas marcas. */
+function count(total: number, one: string, many: string): string {
+  return `${total} ${total === 1 ? one : many}`;
+}
+
+/** Marcas de estorno e de compra ainda provisória no banco. */
 function purchaseMark(purchase: CardPurchase): string {
   return `${purchase.refund ? ' - Estorno' : ''}${purchase.provisional ? ' - Provisória' : ''}`;
 }

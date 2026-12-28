@@ -223,7 +223,7 @@ export async function readAccounts(
 /** Reads one account to the end, or throws: a half-read account is never used. */
 export async function readAccount(
   session: BankSession,
-  account: Pick<BankAccount, 'id' | 'kind'>,
+  account: Pick<BankAccount, 'id' | 'kind'> & { closingDay?: number | null },
   connection: Pick<BankConnection, 'upToDate' | 'lastUpdatedAt'>,
   from: string,
   now: Date = new Date(),
@@ -242,6 +242,7 @@ export async function readAccount(
       bills,
       billsFailed: problem === 'failed' || problem === 'incomplete',
       foreign,
+      ...(account.closingDay ? { closingDay: account.closingDay } : {}),
     },
     billsProblem: problem,
   };

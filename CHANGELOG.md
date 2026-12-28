@@ -4,10 +4,27 @@ Mudanças relevantes para quem usa o FinançasPro. O formato segue o [Keep a Cha
 
 ## [Não lançado]
 
+### Alterado
+
+- **Sincronizar com o banco não pede mais para configurar.** O app lê as contas e vai direto para a conferência: descobre o banco, liga no cartão que já existe ou cria um, tira o vencimento e o fechamento do banco, das faturas ou das compras (ou estima, e corrige depois) e calcula a data de início. Só pergunta o que não dá para saber, uma coisa por conta. **Alterar** abre os campos e substitui o botão **Rever contas**. Vínculos, cartões e datas já configurados continuam como estavam; se o banco indicar outro fechamento para um cartão seu, o app só sugere.
+- **O que já está no app é reconhecido**, mesmo com descrição diferente: mesmo cartão ou banco, mesmo valor e até 2 dias. Na sincronização, a lista aparece na conferência com **É outro lançamento**; na importação de um arquivo de um período que já veio do banco, com **Incluir mesmo assim**. Parcelas não dobram.
+- **Inter** entrou na lista de bancos.
+
+### Adicionado
+
+- **Excluir compra de cartão e excluir cartão**, pela lixeira na aba **Cartão de Crédito**, com confirmação. Faturas e totais são recalculados. O excluído não volta na fusão entre aparelhos, mesmo que o outro tenha editado, nem na próxima sincronização com o banco, e o backup guarda a exclusão.
+
+### Corrigido
+
+- **Mudar o fechamento ou o vencimento do cartão não reorganizava as compras já importadas.** Agora elas vão para as faturas dos dias novos, depois de uma confirmação que mostra o que muda. Faturas pagas ficam como estavam (compras, valor e datas), a não ser que você marque para reorganizá-las também. Fatura informada pelo banco mantém o total e as datas.
+- A janela de **Editar cartão** aberta pelo painel de importação podia ficar fora da tela.
+- **Parcela com a data da compra original** ia para a fatura do mês da compra, ou sumia sem aviso quando vinha sem ano. Agora ela entra na fatura do arquivo (achada pelo vencimento, pelo período ou pelas compras à vista). O que não dá para saber aparece em **Confira antes de confirmar**, inclusive linha com data ilegível. O que já estava gravado não é movido: o app avisa.
+- **Estorno em fatura de CSV ou PDF aumentava o total.** Linha de crédito (sinal contrário ao das compras, ou que diga estorno, devolução ou reembolso) agora entra como **Estorno** e diminui a fatura. Pagamento da fatura continua de fora. Nada que já estava gravado muda sozinho: ao reimportar um arquivo cujo estorno tinha entrado como compra, o app avisa e não soma nada; para corrigir, exclua a compra e importe de novo.
+
 ### Adicionado
 
 - **Sincronização com o banco** (só no modo nuvem, só para o dono do site, desligada por padrão), no topo da aba **Importar Extrato**: traz conta, compras, estornos, parcelas e faturas oficiais pela Pluggy (Open Finance), com pré-visualização antes de gravar. O pagamento da fatura é reconhecido e não conta duas vezes, a conta nunca vira **Crédito**, e o que você desmarca ou apaga não volta. As credenciais ficam só no servidor (`functions/api/bank.ts`). Para publicar, veja [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md#sincronização-com-o-banco-opcional).
-- **Estorno** no cartão: diminui a fatura e a categoria. Só existe no que vem do banco; o que já estava no app soma como antes.
+- **Estorno** no cartão: diminui a fatura e a categoria, tanto no que vem do banco quanto na fatura importada por CSV ou PDF. O que já estava no app soma como antes.
 - **Fatura oficial**: quando o banco informa a fatura, valem o total e as datas dela. A diferença até a soma das compras aparece como **Ajustes da fatura**.
 - **Categorização com IA** (só no modo nuvem, desligada por padrão), na aba **Regras**: sugere categoria para o que as regras deixaram em **Outros**, usando a API da Anthropic (`claude-haiku-5-5`, trocável por `ANTHROPIC_MODEL`). O texto exato é mostrado antes do envio, com CPF, CNPJ, e-mail, telefone e números longos mascarados, e PIX e transferências desmarcados. As sugestões são revisadas antes de aplicar, cada categoria confirmada vira uma regra, e a troca entre crédito e débito vem desmarcada. A chave fica só no servidor (`functions/api/categorize.ts`). Para publicar, veja [`docs/deploy/cloudflare.md`](docs/deploy/cloudflare.md).
 - **Orçamento por categoria** na aba nova **Orçamento**: teto mensal por categoria, sugestão de cada teto pela média ponderada dos últimos meses fechados (arredondada para cima, em múltiplos de R$ 10) e o botão **Usar as sugestões** para as categorias ainda sem teto. Para o mês escolhido, cada categoria mostra o gasto contra o teto (conta + faturas do mês), com **Atenção** a partir de 80% e **Estourou** a partir de 100%. O painel ganhou um resumo do orçamento do mês. Os tetos ficam no cofre cifrado, entram no backup e se juntam por categoria na sincronização entre aparelhos.

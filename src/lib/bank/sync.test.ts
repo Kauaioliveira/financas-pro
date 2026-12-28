@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BankLink, CardAccount, CardPurchase, Transaction } from '../../types';
+import type { BankLink, CardAccount, CardInvoice, CardPurchase, Transaction } from '../../types';
 import { categorizeTransaction, reapplyCategory } from '../../utils/categorize';
 import { buildCardPurchase, placeOnOfficialBills, purchaseValue, recalculateInvoices } from '../../utils/credit';
 import {
@@ -509,5 +509,203 @@ describe('gravação', () => {
     });
     expect(vault.cards).toEqual([CARD]);
     expect(summary).toMatchObject({ purchases: 1, uncategorized: 1 });
+  });
+});
+
+describe('o que já estava no app é reconhecido', () => {
+  const file = (id: string, date: string, amount: number, extra: Partial<CardPurchase> = {}) =>
+    purchase(id, date, amount, 'Padaria do arquivo', { category: 'Lazer', ...extra });
+  const readings = (entries: BankEntry[], extra: Partial<AccountReading> = {}) => [reading('acc-card', entries, extra)];
+
+  it('mesmo cartão, mesmo valor e até 2 dias: não entra, e fica a descrição e a categoria de antes', () => {
+    const current = data({ purchases: [file('csv', '2026-12-01', 10)] });
+    const bank = readings([entry('t1', '2026-12-03', 10, 'PADARIA PAO LTDA')]);
+    const plan = planBankSync(current, input(bank));
+    expect(plan.accounts[0].newPurchases).toEqual([]);
+    expect(plan.accounts[0].recognized).toMatchObject([{ item: { id: 'bank:t1' }, match: { id: 'csv' } }]);
+
+    const { data: vault, summary } = sync(current, bank);
+    expect(vault.purchases).toMatchObject([
+      { id: 'csv', date: '2026-12-01', description: 'Padaria do arquivo', category: 'Lazer', externalId: 't1', keepsText: true },
+    ]);
+    expect(summary).toMatchObject({ recognized: 1, purchases: 0 });
+
+    // The next syncs know it by the id and still do not overwrite what the person wrote.
+    const second = again(vault, bank);
+    expect(second.data).toEqual(vault);
+    expect(second.summary).toMatchObject({ recognized: 0, purchases: 0, updated: 0 });
+  });
+
+  it.each([
+    ['3 dias de distância', entry('t1', '2026-12-04', 10)],
+    ['um centavo a mais', entry('t1', '2026-12-01', 10.01)],
+    ['estorno do mesmo valor', entry('t1', '2026-12-01', -10, 'ESTORNO LOJA')],
+  ])('não reconhece com %s', (_name, other) => {
+    const current = data({ purchases: [file('csv', '2026-12-01', 10)] });
+    expect(sync(current, readings([other])).data.purchases).toHaveLength(2);
+  });
+
+  it('um para um: duas compras iguais continuam duas, e a terceira entra', () => {
+    const current = data({ purchases: [file('a', '2026-12-01', 10), file('b', '2026-12-01', 10)] });
+    const bank = readings([entry('t1', '2026-12-01', 10, 'X'), entry('t2', '2026-12-01', 10, 'X'), entry('t3', '2026-12-02', 10, 'X')]);
+    const { data: vault, summary } = sync(current, bank);
+    expect(vault.purchases.map(item => item.externalId)).toEqual(['t1', 't2', 't3']);
+    expect(summary).toMatchObject({ recognized: 2, purchases: 1 });
+  });
+
+  it('"é outro lançamento": os dois ficam', () => {
+    const current = data({ purchases: [file('csv', '2026-12-01', 10)] });
+    const bank = readings([entry('t1', '2026-12-02', 10, 'OUTRA')]);
+    const { data: vault, summary } = sync(current, bank, NONE, { distinct: ['bank:t1'] });
+    expect(vault.purchases.map(item => item.id)).toEqual(['csv', 'bank:t1']);
+    expect(vault.purchases[0].externalId).toBeUndefined();
+    expect(summary).toMatchObject({ recognized: 0, purchases: 1 });
+  });
+
+  it('lançamento digitado na conta, do mesmo banco; o de outro banco não conta', () => {
+    const current = data({
+      transactions: [
+        transaction('manual', '2026-12-01', -45, 'pão', { category: 'Mercado' }),
+        transaction('itau', '2026-12-01', -20, 'outro banco', { bank: 'Itaú' }),
+      ],
+    });
+    const { data: vault } = sync(current, [
+      reading('acc-bank', [entry('b1', '2026-12-02', -45, 'COMPRA PADARIA'), entry('b2', '2026-12-01', -20, 'FARMACIA')]),
+    ]);
+    expect(vault.transactions).toMatchObject([
+      { id: 'manual', date: '2026-12-01', description: 'pão', category: 'Mercado', externalId: 'b1' },
+      { id: 'itau' },
+      { id: 'bank:b2' },
+    ]);
+    expect(vault.transactions).toHaveLength(3);
+  });
+
+  it('o banco troca o id do que já tinha sido reconhecido: continua um só', () => {
+    const current = data({ purchases: [file('csv', '2026-12-12', 10)] });
+    const first = sync(current, readings([entry('t1', '2026-12-12', 10, 'LOJA', { pending: true })])).data;
+    expect(first.purchases[0].provisional).toBeUndefined();
+    const second = again(first, readings([entry('t9', '2026-12-13', 10, 'LOJA SP')])).data;
+    expect(second.purchases).toMatchObject([{ id: 'csv', externalId: 't9', description: 'Padaria do arquivo' }]);
+    expect(second.purchases).toHaveLength(1);
+  });
+
+  it('duas contas do mesmo banco não pegam o mesmo lançamento', () => {
+    const other = link({ id: 'acc-bank-2', kind: 'bank', cardId: undefined, bankName: 'Nubank' });
+    const current = data({ transactions: [transaction('manual', '2026-12-01', -10, 'taxa')] });
+    const { data: vault } = sync(
+      current,
+      [reading('acc-bank', [entry('b1', '2026-12-01', -10, 'TARIFA')]), reading('acc-bank-2', [entry('c1', '2026-12-01', -10, 'TARIFA')])],
+      NONE,
+      { links: [BANK_LINK, other] },
+    );
+    expect(vault.transactions).toHaveLength(2);
+  });
+
+  describe('parcelas', () => {
+    // Printed by the file with the date of the purchase: it belongs to the December invoice.
+    const installment = () => file('csv', '2026-10-05', 40, { description: 'Loja 3/10', installmentShift: 2 });
+
+    it.each([
+      ['com a data da compra original', entry('t1', '2026-10-05', 40, 'LOJA PARC 3/10')],
+      ['com a data do lançamento', entry('t1', '2026-12-03', 40, 'LOJA 3/10')],
+      ['numerada só nos dados do banco', entry('t1', '2026-10-05', 40, 'LOJA', { installment: { number: 3, total: 10 } })],
+    ])('a do arquivo não dobra com a do banco %s', (_name, bank) => {
+      const current = data({ purchases: [installment()] });
+      const { data: vault, summary } = sync(current, readings([bank], {}), NONE, {
+        links: [{ ...CARD_LINK, cutoff: '2026-10-01' }],
+      });
+      expect(vault.purchases).toHaveLength(1);
+      expect(vault.purchases[0]).toMatchObject({ id: 'csv', cycleMonth: '2026-12' });
+      expect(summary.recognized).toBe(1);
+    });
+
+    it('a parcela seguinte não é a mesma, ainda que com a mesma data e o mesmo valor', () => {
+      const current = data({ purchases: [installment()] });
+      const { data: vault } = sync(current, readings([entry('t1', '2026-10-05', 40, 'LOJA 4/10')]));
+      expect(vault.purchases).toHaveLength(2);
+    });
+
+    it('com fatura oficial, a parcela reconhecida passa para ela e não conta em outra', () => {
+      const current = data({ purchases: [installment()] });
+      const { data: vault } = sync(current, [
+        reading('acc-card', [entry('t1', '2026-10-05', 40, 'LOJA 3/10', { billId: 'f' })], {
+          bills: [bill('f', '2026-12-17', 40)],
+        }),
+      ]);
+      expect(invoicesOf(vault)).toMatchObject([{ id: 'card-1:2026-12', total: 40, official: true }]);
+      expect(invoicesOf(vault)).toHaveLength(1);
+      expect(invoicesOf(vault)[0].adjustment).toBeUndefined();
+    });
+  });
+});
+
+describe('dia de fechamento', () => {
+  const estimated: CardAccount = { ...CARD, closingDay: 10, closingDayEstimated: true };
+  const bills = [bill('f10', '2026-10-17', 100), bill('f11', '2026-11-17', 100)];
+  // Purchases up to the 5th fall in that month's invoice; from the 6th on, in the next one.
+  const entries = [
+    entry('a', '2026-09-20', 10, 'A', { billId: 'f10' }),
+    entry('b', '2026-10-05', 10, 'B', { billId: 'f10' }),
+    entry('c', '2026-10-06', 10, 'C', { billId: 'f11' }),
+    entry('d', '2026-11-05', 10, 'D', { billId: 'f11' }),
+  ];
+  // Typed by hand on the 7th, with no official invoice: it moves when the day changes.
+  const old = () => buildCardPurchase(
+    { id: 'm', cardId: CARD.id, cardName: CARD.name, bankName: CARD.bankName, date: '2026-12-07', amount: 33, description: 'M', category: 'Outros', sourceFormat: 'csv', sourceName: 'a' },
+    estimated,
+  );
+  const readings = [reading('acc-card', entries, { bills })];
+
+  it('estimado é corrigido sozinho, e as compras mudam de fatura', () => {
+    const current = data({ cards: [estimated], purchases: [old()] });
+    expect(current.purchases[0].cycleMonth).toBe('2026-12');
+    const plan = planBankSync(current, input(readings));
+    expect(plan.closing).toMatchObject([{ from: 10, to: 5, origin: 'purchases', suggestion: false, applied: true, moved: 1 }]);
+
+    const { data: vault } = sync(current, readings);
+    expect(vault.cards[0]).toEqual({ ...CARD, closingDay: 5 });
+    expect(vault.purchases.find(item => item.id === 'm')!.cycleMonth).toBe('2027-01');
+  });
+
+  it('não toca em fatura paga', () => {
+    const paid = { id: 'card-1:2026-12', cardId: CARD.id, cycleMonth: '2026-12', paid: true } as CardInvoice;
+    const current = data({ cards: [estimated], purchases: [old()], invoices: [paid] });
+    const { data: vault } = sync(current, readings);
+    expect(vault.purchases.find(item => item.id === 'm')!.cycleMonth).toBe('2026-12');
+    expect(vault.invoices).toMatchObject([{ id: 'card-1:2026-12', paid: true }]);
+  });
+
+  it('dia da pessoa só muda se ela aceitar a sugestão', () => {
+    const typed: CardAccount = { ...CARD, closingDay: 10 };
+    const current = data({ cards: [typed], purchases: [old()] });
+    const plan = planBankSync(current, input(readings));
+    expect(plan.closing).toMatchObject([{ from: 10, to: 5, suggestion: true, applied: false, moved: 0 }]);
+    expect(sync(current, readings).data.cards[0].closingDay).toBe(10);
+    expect(sync(current, readings).data.purchases.find(item => item.id === 'm')!.cycleMonth).toBe('2026-12');
+
+    const accepted = sync(current, readings, NONE, { acceptedClosing: ['card-1'] }).data;
+    expect(accepted.cards[0].closingDay).toBe(5);
+    expect(accepted.purchases.find(item => item.id === 'm')!.cycleMonth).toBe('2027-01');
+  });
+
+  it('sem como deduzir, o estimado continua estimado e nada é sugerido', () => {
+    const current = data({ cards: [estimated] });
+    const only = [reading('acc-card', [entries[0]], { bills })];
+    expect(planBankSync(current, input(only)).closing).toEqual([]);
+    expect(sync(current, only).data.cards[0]).toEqual(estimated);
+  });
+
+  it('o dia informado pelo banco também corrige o estimado', () => {
+    const current = data({ cards: [estimated] });
+    const { data: vault } = sync(current, [reading('acc-card', [], { closingDay: 8 })]);
+    expect(vault.cards[0]).toMatchObject({ closingDay: 8 });
+    expect(vault.cards[0].closingDayEstimated).toBeUndefined();
+  });
+
+  it('cartão estimado é lido mais para trás, sem trazer nada de antes do corte', () => {
+    const synced = link({ lastSyncedAt: '2026-12-15T09:00:00.000Z', cutoff: '2026-11-01' });
+    expect(readFrom(synced, [], '2026-08-17')).toBe('2026-08-17');
+    expect(readFrom({ ...synced, lastSyncedAt: null }, [], '2026-08-17')).toBe('2026-08-17');
+    expect(readFrom(synced, [], '2026-12-01')).toBe('2026-11-01');
   });
 });

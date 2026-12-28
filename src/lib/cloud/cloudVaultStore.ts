@@ -22,6 +22,7 @@ const COLLECTIONS = [
   'budgets',
   'bank_links',
   'bank_bills',
+  'deletions',
 ];
 
 /**

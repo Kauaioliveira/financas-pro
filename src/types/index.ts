@@ -27,6 +27,11 @@ export interface Transaction {
   /** Bank sync only: id of the transaction and of its account at the provider. */
   externalId?: string;
   externalAccountId?: string;
+  /**
+   * Typed or imported by the person, then recognized in the bank: the date and the description
+   * stay as they were.
+   */
+  keepsText?: true;
 }
 
 export interface CardAccount {
@@ -40,6 +45,8 @@ export interface CardAccount {
   active: boolean;
   color: string;
   letter: string;
+  /** The app guessed the closing day; a later sync may correct it. Gone once the person changes it. */
+  closingDayEstimated?: true;
 }
 
 export interface CardPurchase {
@@ -61,12 +68,18 @@ export interface CardPurchase {
   /** Same as in Transaction. */
   externalId?: string;
   externalAccountId?: string;
+  /** Same as in Transaction. */
+  keepsText?: true;
+  /** Number of the installment, when the bank informs it apart from the description. */
+  installment?: { number: number; total: number };
   /** Still pending at the bank (open invoice, future installment): the next sync may replace it. */
   provisional?: true;
   /** Money back: lowers the invoice. Always read the value with purchaseValue(). */
   refund?: true;
   /** Official invoice this purchase belongs to (BankBill.id). */
   billId?: string;
+  /** Installment printed with the original purchase date: months from the date's invoice to its own. */
+  installmentShift?: number;
 }
 
 export interface CardInvoice {
@@ -86,6 +99,8 @@ export interface CardInvoice {
   official?: true;
   /** Official total minus the purchases: charges, previous balance or what was not imported. */
   adjustment?: number;
+  /** Paid invoice that keeps the dates it had when the card's days changed. */
+  keptDates?: { closeDate: string; dueDate: string };
 }
 
 /** Payment of an invoice, as seen on the card side. */
@@ -127,6 +142,14 @@ export interface BankBill {
   closeDate?: string;
   total: number;
   payments: BankPayment[];
+}
+
+/** Mark of a purchase or card removed by the person, so no merge or sync brings it back. */
+export interface Deletion {
+  /** "card:<id>" or "purchase:<id>". */
+  id: string;
+  /** Content of a removed purchase (cardPurchaseKey). */
+  key?: string;
 }
 
 export interface MonthSummary {

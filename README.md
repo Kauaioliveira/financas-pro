@@ -185,13 +185,9 @@ Regras completas, exemplos com datas e o que fazer quando um lançamento cai no 
 
 ## Limitações conhecidas da importação
 
-- **Estorno na fatura aumenta o total**: o valor negativo é lido como compra positiva.
 - **Juros, encargos e anuidade não entram** no total da fatura. Compras cujo nome contém `total`, `juros`, `limite` e outras palavras do filtro também são descartadas.
-- **Compra parcelada com a data original** vai para a fatura daquele mês antigo, ou é descartada se a data vier sem ano e fora do período da fatura.
-- **Editar fechamento ou vencimento** não move compras já importadas para outra fatura.
 - **Duas compras diferentes** com cartão, data, descrição e valor iguais, vindas de arquivos diferentes, viram uma só.
 - **No extrato**, uma compra no débito descrita só como "cartão" (sem "débito") é tratada como Crédito e sai dos gastos.
-- **Compras de cartão importadas não podem ser excluídas** individualmente. A única forma de desfazer é **Resetar dados**, que apaga tudo.
 
 Detalhes, como perceber cada caso e contornos: [`docs/IMPORTACAO-E-CALCULOS.md#5-limitações-conhecidas`](docs/IMPORTACAO-E-CALCULOS.md#5-limitações-conhecidas).
 

@@ -13,18 +13,24 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../context/useFinance';
 import { useImportDraft } from '../context/useImportDraft';
-import type { CardAccount, CardPurchase } from '../types';
+import type { CardAccount } from '../types';
 import {
   describeCardImportResult,
   describeCardStatementError,
+  describeHeldRefunds,
+  describeMisplaced,
+  describeStatementWarning,
   getCardFileFormat,
   groupPurchasesByInvoice,
 } from '../utils/cardImport';
-import { buildCardPurchase, getInvoiceStatus } from '../utils/credit';
-import type { ImportMergeResult } from '../utils/importMerge';
-import { formatCurrency, formatDate, getMonthLabel, parseCardStatementFile } from '../utils/parser';
+import { buildCardPurchase, getInvoiceStatus, purchaseValue } from '../utils/credit';
+import { mergeImportedCardPurchases } from '../utils/importMerge';
+import type { CardImportMergeResult } from '../utils/importMerge';
+import { formatCurrency, formatDate, getMonthLabel, readCardStatementFile } from '../utils/parser';
+import type { StatementWarning } from '../utils/parser';
 import { CardAccountModal } from './CardAccountModal';
 import { CardPickerModal } from './CardPickerModal';
+import { RecognizedList } from './RecognizedList';
 
 type ImportErrorAction = 'file' | 'card' | 'new-card' | 'edit-card';
 type ImportError = { message: string; action: ImportErrorAction };
@@ -45,7 +51,9 @@ export function CardStatementImport({
   onClose: () => void;
   autoFocus?: boolean;
 }) {
-  const { cardAccounts, addCardAccount, updateCardAccount, addCardPurchases } = useFinance();
+  const { cardAccounts, cardPurchases, addCardAccount, updateCardAccount, addCardPurchases } = useFinance();
+  /** Reconhecidas no que veio do banco que a pessoa mandou entrar assim mesmo. */
+  const [include, setInclude] = useState<ReadonlySet<string>>(new Set());
   const { cardDraft, setCardDraft } = useImportDraft();
   const inputId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -56,7 +64,7 @@ export function CardStatementImport({
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [cardEditor, setCardEditor] = useState<{ card: CardAccount | null } | null>(null);
   const [error, setError] = useState<ImportError | null>(null);
-  const [importResult, setImportResult] = useState<ImportMergeResult<CardPurchase> | null>(null);
+  const [importResult, setImportResult] = useState<CardImportMergeResult | null>(null);
   const [fileName, setFileName] = useState(() => cardDraft?.fileName ?? '');
   const [isDragging, setIsDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -86,7 +94,10 @@ export function CardStatementImport({
     () => (previewCard ? groupPurchasesByInvoice(previewPurchases, previewCard) : []),
     [previewPurchases, previewCard]
   );
+  // Todas as reconhecidas, inclusive as já marcadas, para a escolha poder ser desfeita.
+  const recognized = mergeImportedCardPurchases(cardPurchases, previewPurchases).recognized ?? [];
   const previewTotal = previewGroups.reduce((sum, group) => sum + group.total, 0);
+  const previewRefunds = previewPurchases.filter(purchase => purchase.refund).length;
 
   useEffect(() => {
     if (autoFocus) headingRef.current?.focus();
@@ -129,18 +140,21 @@ export function CardStatementImport({
 
     pendingFileRef.current = null;
     setIsLoading(true);
+    setInclude(new Set());
     try {
-      const purchases = await parseCardStatementFile(file, card);
+      const { purchases, warnings } = await readCardStatementFile(file, card);
       if (purchases.length === 0) {
         setCardDraft(null);
         setError({
           message:
-            'Nenhuma compra encontrada nesse arquivo. Confira se é a fatura do cartão — linhas de pagamento, juros, anuidade e totais são ignoradas.',
+            warnings.length > 0
+              ? `Nenhuma compra entrou: não foi possível entender a data de ${warnings.map(warningLabel).join('; ')}.`
+              : 'Nenhuma compra encontrada nesse arquivo. Confira se é a fatura do cartão — linhas de pagamento, juros, anuidade e totais são ignoradas.',
           action: 'file',
         });
         return;
       }
-      setCardDraft({ cardId: card.id, preview: purchases, fileName: file.name, file });
+      setCardDraft({ cardId: card.id, preview: purchases, warnings, fileName: file.name, file });
     } catch (err) {
       setCardDraft(null);
       setError({ message: describeCardStatementError(err), action: 'file' });
@@ -171,13 +185,16 @@ export function CardStatementImport({
     void handleFile(file, card);
   }
 
-  function handleSaveCard(card: CardAccount) {
-    if (cardEditor?.card) updateCardAccount(card);
+  function handleSaveCard(card: CardAccount, options?: { includePaid?: boolean }) {
+    if (cardEditor?.card) updateCardAccount(card, options);
     else addCardAccount(card);
     setSelectedCardId(card.id);
     setError(null);
 
-    const file = pendingFileRef.current;
+    // Mudar o fechamento ou o vencimento muda onde cada parcela cai: lê o arquivo de novo.
+    const daysChanged =
+      cardEditor?.card && (cardEditor.card.closingDay !== card.closingDay || cardEditor.card.dueDay !== card.dueDay);
+    const file = pendingFileRef.current ?? (daysChanged && cardDraft?.cardId === card.id ? cardDraft.file : null);
     pendingFileRef.current = null;
     if (file) void handleFile(file, card);
   }
@@ -203,7 +220,7 @@ export function CardStatementImport({
 
   function confirmImport() {
     if (previewPurchases.length === 0) return;
-    setImportResult(addCardPurchases(previewPurchases));
+    setImportResult(addCardPurchases(previewPurchases, include));
     setCardDraft(null);
     setFileName('');
   }
@@ -235,6 +252,7 @@ export function CardStatementImport({
     : [];
 
   return (
+    <>
     <section className="dark-surface animate-fade-in rounded-[16px] sm:rounded-[24px] p-4 sm:p-6" aria-labelledby={`${inputId}-title`}>
       <div className="flex items-start gap-4">
         <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-cyan-500/12 text-cyan-200 ring-1 ring-inset ring-cyan-400/18">
@@ -451,6 +469,21 @@ export function CardStatementImport({
                   fatura.
                 </p>
               )}
+              {importResult.heldRefunds && (
+                <div className="mt-2 text-sm leading-6 text-amber-100">
+                  <p>{describeHeldRefunds(importResult.heldRefunds.length)}</p>
+                  <ul className="mt-1 text-xs text-slate-300">
+                    {importResult.heldRefunds.map(purchase => (
+                      <li key={purchase.id}>
+                        {formatDate(purchase.date)} · {purchase.description} · {formatCurrency(purchaseValue(purchase))}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {importResult.misplaced && (
+                <p className="mt-2 text-sm leading-6 text-amber-100">{describeMisplaced(importResult.misplaced.length)}</p>
+              )}
               {importResult.skipped.length > 0 && (
                 <details className="mt-2">
                   <summary
@@ -469,7 +502,7 @@ export function CardStatementImport({
                         <span className="shrink-0 tabular-nums text-slate-400">{formatDate(purchase.date)}</span>
                         <span className="min-w-0 flex-1 truncate text-slate-200">{purchase.description}</span>
                         <span className="shrink-0 font-mono tabular-nums text-amber-100">
-                          {formatCurrency(purchase.amount)}
+                          {formatCurrency(purchaseValue(purchase))}
                         </span>
                       </li>
                     ))}
@@ -507,6 +540,12 @@ export function CardStatementImport({
                 <p className="mt-1 text-xs leading-5 text-slate-400">
                   Nada foi salvo ainda. Confira em qual fatura cada compra cai antes de confirmar.
                 </p>
+                {previewRefunds > 0 && (
+                  <p className="mt-1 text-xs leading-5 text-amber-100">
+                    {previewRefunds === 1 ? '1 linha é estorno e diminui' : `${previewRefunds} linhas são estornos e diminuem`}{' '}
+                    a fatura. Confira se nenhuma é o pagamento da fatura anterior.
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex w-full gap-2 sm:w-auto">
@@ -528,6 +567,28 @@ export function CardStatementImport({
               </button>
             </div>
           </div>
+
+          {cardDraft && cardDraft.warnings.length > 0 && (
+            <div className="border-b border-white/8 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+              <p className="flex items-center gap-2 font-semibold">
+                <AlertTriangle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                Confira antes de confirmar
+              </p>
+              <ul aria-label="Avisos da fatura" className="mt-2 max-h-60 space-y-1 overflow-y-auto text-xs leading-5">
+                {cardDraft.warnings.map((warning, index) => (
+                  <li key={index} className="[overflow-wrap:anywhere]">
+                    <span className="font-semibold">{warningLabel(warning)}</span> — {describeStatementWarning(warning.reason)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <RecognizedList
+            items={recognized.map(({ item, match }) => ({ item, match, value: purchaseValue(item) }))}
+            include={include}
+            onChange={setInclude}
+          />
 
           <div className="grid gap-4 p-4">
             {previewGroups.map(group => {
@@ -579,10 +640,11 @@ export function CardStatementImport({
                             </td>
                             <td className="max-w-xs truncate px-4 py-2.5 font-medium text-slate-100">
                               {purchase.description}
+                              {purchase.refund && <span className="ml-2 text-xs text-emerald-200">Estorno</span>}
                             </td>
                             <td className="whitespace-nowrap px-4 py-2.5 text-slate-400">{purchase.category}</td>
                             <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono tabular-nums text-amber-100">
-                              {formatCurrency(purchase.amount)}
+                              {formatCurrency(purchaseValue(purchase))}
                             </td>
                             <td className="whitespace-nowrap px-4 py-2.5 text-cyan-100">
                               {getMonthLabel(purchase.paymentMonth)}
@@ -604,25 +666,31 @@ export function CardStatementImport({
           </div>
         </div>
       )}
-
-      <CardPickerModal
-        open={isPickerOpen}
-        onClose={() => setIsPickerOpen(false)}
-        cards={cardAccounts}
-        selectedId={selectedCard?.id ?? null}
-        onSelect={handleSelectCard}
-      />
-
-      {cardEditor && (
-        <CardAccountModal
-          key={cardEditor.card?.id || 'new-card'}
-          initialCard={cardEditor.card}
-          onClose={() => setCardEditor(null)}
-          onSave={handleSaveCard}
-        />
-      )}
     </section>
+
+    {/* Fora do painel: o desfoque dele prenderia o "fixed" das janelas dentro da seção. */}
+    <CardPickerModal
+      open={isPickerOpen}
+      onClose={() => setIsPickerOpen(false)}
+      cards={cardAccounts}
+      selectedId={selectedCard?.id ?? null}
+      onSelect={handleSelectCard}
+    />
+    {cardEditor && (
+      <CardAccountModal
+        key={cardEditor.card?.id || 'new-card'}
+        initialCard={cardEditor.card}
+        onClose={() => setCardEditor(null)}
+        onSave={handleSaveCard}
+      />
+    )}
+    </>
   );
+}
+
+function warningLabel({ date, description, amount }: StatementWarning): string {
+  const day = /^\d{4}-/.test(date) ? formatDate(date) : date || 'sem data';
+  return `${day} ${description} (${formatCurrency(amount)})`;
 }
 
 function StepTitle({ number, title, hint }: { number: number; title: string; hint?: string }) {

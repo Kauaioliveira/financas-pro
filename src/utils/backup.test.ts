@@ -159,6 +159,7 @@ describe('backup v2', () => {
       budgets: [],
       bank_links: [],
       bank_bills: [],
+      deletions: [],
     });
     // The bank sync collections come back when the file has them.
     expect(backupToVaultData({ ...DATA, bankLinks: [{ id: 'l1' }], bankBills: [{ id: 'f1' }] })).toMatchObject({

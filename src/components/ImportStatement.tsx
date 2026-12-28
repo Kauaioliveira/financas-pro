@@ -3,6 +3,7 @@ import { useFinance } from '../context/useFinance';
 import { useImportDraft } from '../context/useImportDraft';
 import { parseBankStatementFile, formatCurrency, formatDate } from '../utils/parser';
 import { getTypeLabel, getTypeColor } from '../utils/categorize';
+import { mergeImportedTransactions } from '../utils/importMerge';
 import type { ImportMergeResult } from '../utils/importMerge';
 import {
   Upload,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { BANKS } from '../data/banks';
 import { BankPickerModal } from './BankPickerModal';
+import { RecognizedList } from './RecognizedList';
 
 // Só existe nas versões com nuvem: na versão local, nem o código vai no pacote.
 const BankSync = __FINANCASPRO_CLOUD__ ? lazy(() => import('./cloud/BankSync')) : null;
@@ -46,7 +48,8 @@ function describeParseError(err: unknown): string {
   return 'Confira se o arquivo é CSV, OFX, QFX ou PDF com texto selecionável.';
 }
 
-function describeImportResult({ added, skipped }: ImportMergeResult): string {
+function describeImportResult({ added, skipped: repeated, recognized = [] }: ImportMergeResult): string {
+  const skipped = [...repeated, ...recognized.map(pair => pair.item)];
   if (added.length === 0) {
     return skipped.length === 1
       ? 'Nada novo para importar: a transação deste arquivo já estava no app.'
@@ -62,7 +65,9 @@ function describeImportResult({ added, skipped }: ImportMergeResult): string {
 }
 
 export function ImportStatement({ onOpenRules }: { onOpenRules: () => void }) {
-  const { addTransactions } = useFinance();
+  const { transactions: saved, addTransactions } = useFinance();
+  /** Reconhecidos no que veio do banco que a pessoa mandou entrar assim mesmo. */
+  const [include, setInclude] = useState<ReadonlySet<string>>(new Set());
   const { draft, setDraft } = useImportDraft();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingFileRef = useRef<File | null>(null);
@@ -93,6 +98,8 @@ export function ImportStatement({ onOpenRules }: { onOpenRules: () => void }) {
 
   const preview = draft?.preview ?? [];
   const importMeta = draft?.meta ?? null;
+  // Todos os reconhecidos, inclusive os já marcados, para a escolha poder ser desfeita.
+  const recognized = mergeImportedTransactions(saved, preview).recognized ?? [];
 
   const selectedBank = useMemo(() => {
     if (!bankId) return null;
@@ -153,6 +160,7 @@ export function ImportStatement({ onOpenRules }: { onOpenRules: () => void }) {
     }
 
     setIsLoading(true);
+    setInclude(new Set());
     try {
       const { transactions, meta } = await parseBankStatementFile(file, bank);
 
@@ -191,7 +199,7 @@ export function ImportStatement({ onOpenRules }: { onOpenRules: () => void }) {
   }
 
   function confirmImport() {
-    setImportResult(addTransactions(preview));
+    setImportResult(addTransactions(preview, include));
     setDraft(null);
     setFileName('');
   }
@@ -488,6 +496,12 @@ export function ImportStatement({ onOpenRules }: { onOpenRules: () => void }) {
               </button>
             </div>
           </div>
+
+          <RecognizedList
+            items={recognized.map(({ item, match }) => ({ item, match, value: item.amount }))}
+            include={include}
+            onChange={setInclude}
+          />
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

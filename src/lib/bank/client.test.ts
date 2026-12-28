@@ -141,6 +141,40 @@ describe('respostas da Pluggy', () => {
   });
 });
 
+describe('o que ajuda a não perguntar', () => {
+  it('lê o código do banco, o outro nome e o fechamento, e ignora o que vier errado', () => {
+    const connection = parseConnection(
+      {
+        position: 1,
+        item: { status: 'UPDATED', connector: { name: 'MeuPluggy' } },
+        accounts: [
+          { id: 'b1', type: 'BANK', name: 'Conta', marketingName: 'Conta Simples', bankCode: '260' },
+          { id: 'c1', type: 'CREDIT', name: 'Gold', bankCode: 'abc', creditData: { balanceCloseDate: '2026-12-03' } },
+        ],
+      },
+      NOW,
+    );
+    expect(connection?.accounts).toMatchObject([
+      { name: 'Conta Simples', altName: 'Conta', bankCode: '260' },
+      { name: 'Gold', closingDay: 3 },
+    ]);
+    expect(connection?.accounts[1].bankCode).toBeUndefined();
+  });
+
+  it('lê o número da parcela dos dados do cartão', () => {
+    const tx = (id: string, creditCardMetadata: unknown) => ({ id, date: '2026-12-01', amount: 1, status: 'POSTED', creditCardMetadata });
+    const page = parseTransactions({
+      results: [
+        tx('a', { installmentNumber: 3, totalInstallments: 10, billId: 'f' }),
+        tx('b', { installmentNumber: 1, totalInstallments: 1 }),
+        tx('c', { installmentNumber: 'x', totalInstallments: 2 }),
+      ],
+    });
+    expect(page?.entries.map(entry => entry.installment)).toEqual([{ number: 3, total: 10 }, undefined, undefined]);
+    expect(page?.entries[0].billId).toBe('f');
+  });
+});
+
 describe('pedidos à função', () => {
   it('manda o token e não usa cache', async () => {
     const { session, fetchImpl } = sessionWith(() => [200, { configured: true, consented: false }]);

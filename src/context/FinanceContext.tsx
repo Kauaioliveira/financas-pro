@@ -10,6 +10,7 @@ import type {
   CardPurchase,
   CategoryBudget,
   CategoryRule,
+  Deletion,
   ExpenseBreakdown,
   MonthSummary,
   MonthComparisonSummary,
@@ -26,7 +27,7 @@ import {
   renameLegacyCategory,
 } from '../utils/categorize';
 import { mergeImportedCardPurchases, mergeImportedTransactions } from '../utils/importMerge';
-import type { ImportMergeResult } from '../utils/importMerge';
+import type { CardImportMergeResult, ImportMergeResult } from '../utils/importMerge';
 import {
   applyPurchaseStatuses,
   getInvoiceStatus,
@@ -35,6 +36,9 @@ import {
 } from '../utils/credit';
 import { adjustmentEntries, createExpenseBreakdown, purchaseEntries, sumEntries } from '../utils/breakdown';
 import { FinanceContext } from './FinanceContext.shared';
+import { removeCard as removeCardData, removeCardPurchase as removeCardPurchaseData } from '../utils/cardDeletion';
+import type { CardData } from '../utils/cardDeletion';
+import { changesDays, reallocateCard } from '../utils/reallocate';
 import { budgetId } from '../utils/budget';
 import { applyReview } from '../lib/ai/review';
 import type { ReviewRow } from '../lib/ai/review';
@@ -130,6 +134,7 @@ export function FinanceProvider({
   const [budgets, setBudgets] = useState<CategoryBudget[]>([]);
   const [bankLinks, setBankLinks] = useState<BankLink[]>([]);
   const [bankBills, setBankBills] = useState<BankBill[]>([]);
+  const [deletions, setDeletions] = useState<Deletion[]>([]);
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [saver] = useState(() => createVaultSaver(store));
@@ -154,6 +159,7 @@ export function FinanceProvider({
     // que o backup não tem, e a próxima sincronização deixaria um buraco.
     setBankLinks(safeArray(backupShape ? data.bankLinks : data.bank_links));
     setBankBills(safeArray(backupShape ? data.bankBills : data.bank_bills));
+    setDeletions(safeArray(data.deletions));
   }, []);
 
   // Load the vault once per mount (or per explicit retry). A new store for the same
@@ -227,6 +233,7 @@ export function FinanceProvider({
       budgets,
       bank_links: bankLinks,
       bank_bills: bankBills,
+      deletions,
     });
   }, [
     loaded,
@@ -240,6 +247,7 @@ export function FinanceProvider({
     budgets,
     bankLinks,
     bankBills,
+    deletions,
   ]);
 
   // Pending edits are written, not dropped: when the page is hidden and when the
@@ -277,8 +285,8 @@ export function FinanceProvider({
   const cardPurchases = applyPurchaseStatuses(placedPurchases, cardInvoices);
 
   const addTransactions = useCallback(
-    (newTransactions: Transaction[]): ImportMergeResult => {
-      const result = mergeImportedTransactions(transactions, withSavedRules(newTransactions, rules));
+    (newTransactions: Transaction[], include?: ReadonlySet<string>): ImportMergeResult => {
+      const result = mergeImportedTransactions(transactions, withSavedRules(newTransactions, rules), include);
       if (result.added.length > 0) {
         setTransactions(prev => {
           const ids = new Set(prev.map(transaction => transaction.id));
@@ -297,17 +305,69 @@ export function FinanceProvider({
     });
   }, []);
 
-  const updateCardAccount = useCallback((card: CardAccount) => {
-    setCardAccounts(prev =>
-      prev
-        .map(existing => (existing.id === card.id ? card : existing))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    );
+  const previewCardUpdate = useCallback(
+    (card: CardAccount, options?: { includePaid?: boolean }) =>
+      reallocateCard(
+        { cards: cardAccounts, purchases: storedCardPurchases, invoices: storedInvoices, bills: bankBills },
+        card,
+        options
+      ),
+    [cardAccounts, storedCardPurchases, storedInvoices, bankBills]
+  );
+
+  const updateCardAccount = useCallback(
+    (card: CardAccount, options?: { includePaid?: boolean }) => {
+      const previous = cardAccounts.find(existing => existing.id === card.id);
+      if (previous && changesDays(previous, card)) {
+        const next = previewCardUpdate(card, options);
+        setStoredCardPurchases(next.purchases);
+        setStoredInvoices(next.invoices);
+      }
+      setCardAccounts(prev =>
+        prev
+          .map(existing => (existing.id === card.id ? card : existing))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      );
+    },
+    [cardAccounts, previewCardUpdate]
+  );
+
+  const applyCardData = useCallback((next: CardData) => {
+    setCardAccounts(next.cards);
+    setStoredCardPurchases(next.purchases);
+    setStoredInvoices(next.invoices);
+    setBankBills(next.bills);
+    setBankLinks(next.links);
+    setDeletions(next.deletions);
   }, []);
 
+  const cardData = useCallback(
+    (): CardData => ({
+      cards: cardAccounts,
+      purchases: storedCardPurchases,
+      invoices: storedInvoices,
+      bills: bankBills,
+      links: bankLinks,
+      deletions,
+    }),
+    [cardAccounts, storedCardPurchases, storedInvoices, bankBills, bankLinks, deletions]
+  );
+
+  const removeCardPurchase = useCallback(
+    (purchaseId: string) => applyCardData(removeCardPurchaseData(cardData(), purchaseId)),
+    [applyCardData, cardData]
+  );
+
+  const removeCard = useCallback(
+    (cardId: string) => applyCardData(removeCardData(cardData(), cardId)),
+    [applyCardData, cardData]
+  );
+
   const addCardPurchases = useCallback(
-    (incomingPurchases: CardPurchase[]): ImportMergeResult<CardPurchase> => {
-      const result = mergeImportedCardPurchases(storedCardPurchases, withSavedRules(incomingPurchases, rules));
+    (incomingPurchases: CardPurchase[], include?: ReadonlySet<string>): CardImportMergeResult => {
+      // Com a fatura oficial aplicada, para a parcela do banco ser comparada na fatura certa.
+      const stored = placeOnOfficialBills(storedCardPurchases, cardAccounts, bankBills);
+      const result = mergeImportedCardPurchases(stored, withSavedRules(incomingPurchases, rules), include);
       if (result.added.length > 0) {
         setStoredCardPurchases(prev => {
           const ids = new Set(prev.map(purchase => purchase.id));
@@ -316,18 +376,28 @@ export function FinanceProvider({
       }
       return result;
     },
-    [storedCardPurchases, rules]
+    [storedCardPurchases, cardAccounts, bankBills, rules]
   );
 
   const markInvoicePaid = useCallback((invoiceId: string, paid: boolean) => {
-    setStoredInvoices(prev => {
-      const sourceInvoice = cardInvoices.find(invoice => invoice.id === invoiceId);
-      if (!sourceInvoice) return prev;
-      const nextInvoice = { ...sourceInvoice, paid };
-      nextInvoice.status = getInvoiceStatus(nextInvoice);
-      return [...prev.filter(invoice => invoice.id !== invoiceId), nextInvoice];
-    });
-  }, [cardInvoices]);
+    const sourceInvoice = cardInvoices.find(invoice => invoice.id === invoiceId);
+    if (!sourceInvoice) return;
+    const nextInvoice = { ...sourceInvoice, paid };
+    nextInvoice.status = getInvoiceStatus(nextInvoice);
+    const invoices = [...storedInvoices.filter(invoice => invoice.id !== invoiceId), nextInvoice];
+    const card = cardAccounts.find(item => item.id === sourceInvoice.cardId);
+    // Desmarcada, a fatura que guardava datas volta a seguir os dias do cartão, com as compras.
+    if (!paid && sourceInvoice.keptDates && card) {
+      const next = reallocateCard(
+        { cards: cardAccounts, purchases: storedCardPurchases, invoices, bills: bankBills },
+        card
+      );
+      setStoredCardPurchases(next.purchases);
+      setStoredInvoices(next.invoices);
+      return;
+    }
+    setStoredInvoices(invoices);
+  }, [cardInvoices, storedInvoices, cardAccounts, storedCardPurchases, bankBills]);
 
   const removeTransaction = useCallback((id: string) => {
     setTransactions(prev => prev.filter(transaction => transaction.id !== id));
@@ -385,6 +455,8 @@ export function FinanceProvider({
           rules,
           links: bankLinks,
           bills: bankBills,
+          invoices: storedInvoices,
+          deletions,
         },
         input,
         unchecked
@@ -394,9 +466,10 @@ export function FinanceProvider({
       setCardAccounts(result.data.cards);
       setBankLinks(result.data.links);
       setBankBills(result.data.bills);
+      setStoredInvoices(result.data.invoices!);
       return result.summary;
     },
-    [transactions, storedCardPurchases, cardAccounts, rules, bankLinks, bankBills]
+    [transactions, storedCardPurchases, cardAccounts, rules, bankLinks, bankBills, storedInvoices, deletions]
   );
 
   const clearAll = useCallback(() => {
@@ -408,6 +481,7 @@ export function FinanceProvider({
     setBudgets([]);
     setBankLinks([]);
     setBankBills([]);
+    setDeletions([]);
   }, []);
 
   const setBudget = useCallback((category: string, limit: number | null) => {
@@ -431,9 +505,10 @@ export function FinanceProvider({
       budgets,
       bankLinks,
       bankBills,
+      deletions,
       exportDate: new Date().toISOString(),
     }, null, 2);
-  }, [transactions, cardAccounts, storedCardPurchases, storedInvoices, rules, budgets, bankLinks, bankBills]);
+  }, [transactions, cardAccounts, storedCardPurchases, storedInvoices, rules, budgets, bankLinks, bankBills, deletions]);
 
   const importFinanceBackup = useCallback((jsonString: string) => {
     applyData(JSON.parse(jsonString), true);
@@ -641,6 +716,9 @@ export function FinanceProvider({
         addTransactions,
         addCardAccount,
         updateCardAccount,
+        previewCardUpdate,
+        removeCardPurchase,
+        removeCard,
         removeTransaction,
         updateTransaction,
         addCardPurchases,
@@ -650,6 +728,7 @@ export function FinanceProvider({
         applyCategoryReview,
         bankLinks,
         bankBills,
+        deletions,
         applyBankSync,
         clearAll,
         exportFinanceBackup,

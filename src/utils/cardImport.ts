@@ -1,6 +1,7 @@
 import type { CardAccount, CardImportFormat, CardPurchase } from '../types';
 import { getInvoiceCloseDate, getInvoiceDueDate, purchaseValue } from './credit';
-import type { ImportMergeResult } from './importMerge';
+import type { CardImportMergeResult } from './importMerge';
+import type { StatementWarning } from './parser';
 
 export interface InvoicePreviewGroup {
   /** Mesmo formato do id de `CardInvoice`: `cardId:cycleMonth`. */
@@ -88,7 +89,33 @@ function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
 
-export function describeCardImportResult({ added, skipped }: ImportMergeResult<CardPurchase>): string {
+/** Aviso dos estornos que não entraram porque já estão gravados como compra, ou `null`. */
+export function describeHeldRefunds(count: number): string | null {
+  if (count === 0) return null;
+  const subject = count === 1 ? '1 estorno não entrou' : `${count} estornos não entraram`;
+  return `${subject}: o app já tem compra com a mesma data, descrição e valor, provavelmente o estorno lido como compra numa importação anterior. Nada foi alterado. Para corrigir, exclua essa compra na fatura e importe o arquivo de novo.`;
+}
+
+const WARNING_TEXT: Record<StatementWarning['reason'], string> = {
+  'sem-data': 'Não entrou: não foi possível entender a data.',
+  'parcela-incerta': 'Não deu para saber a fatura desta parcela: ficou na fatura da data.',
+  'parcela-estimada': 'Parcela colocada na fatura só pelo número dela. Confira.',
+  'parcela-repetida': 'A mesma compra aparece em outra parcela: esta foi para uma fatura seguinte.',
+};
+
+export function describeStatementWarning(reason: StatementWarning['reason']): string {
+  return WARNING_TEXT[reason];
+}
+
+export function describeMisplaced(count: number): string {
+  const subject = count === 1 ? '1 parcela já estava no app' : `${count} parcelas já estavam no app`;
+  return `${subject} em outra fatura. Nada foi movido. Para corrigir, exclua essa compra na fatura antiga e importe o arquivo de novo.`;
+}
+
+export function describeCardImportResult(result: CardImportMergeResult): string {
+  const { added, heldRefunds = [] } = result;
+  const skipped = [...result.skipped, ...(result.recognized ?? []).map(pair => pair.item)];
+  if (added.length === 0 && heldRefunds.length > 0) return 'Nada novo para importar.';
   if (added.length === 0) {
     return skipped.length === 1
       ? 'Nada novo para importar: a compra deste arquivo já estava no app.'
